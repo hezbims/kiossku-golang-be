@@ -1,0 +1,28 @@
+# Environment
+.env
+.env.*
+!.env.example
+*.local
+
+# Go build/test artifacts
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+*.coverprofile
+
+# Logs
+*.log
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local database dumps
+*.dump
+*.sqlite
+*.sqlite3

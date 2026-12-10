@@ -4,19 +4,36 @@ Go backend for Kiossku (Android client lives in `../Kiossku-Android`).
 
 Stack: **Gin** + **ent** + **Atlas** (versioned migrations).
 
+## Prerequisites
+
+- Go 1.27+
+- PostgreSQL 18+
+- Atlas CLI
+- Docker (for the disposable Atlas dev database)
+
 ## Project Structure
 
 ```
 .
+├── atlas.hcl                    # Atlas config: ent source, dev DB, manual-object excludes
 ├── cmd/
-│   └── api/
-│       └── main.go              # Composition root: config → database → router → serve → graceful shutdown
+│   ├── api/main.go              # Composition root: config → database → router → serve
+│   └── seed/main.go             # Idempotent reference-data seeder
 ├── ent/
-│   ├── generate.go              # go:generate directive for ent code generation
-│   └── schema/                  # ent schemas — the single source of truth for the database
-├── migrations/                  # Atlas versioned migrations (.sql + atlas.sum)
+│   ├── generate.go              # --feature intercept,sql/upsert
+│   ├── schema/                  # Source of truth for tables, constraints, and indexes
+│   │   ├── user.go
+│   │   ├── property_type.go
+│   │   ├── facility.go
+│   │   ├── product.go
+│   │   ├── product_image.go
+│   │   ├── product_facility.go
+│   │   └── types.go
+│   ├── mixin/                   # Time and SoftDelete mixins
+│   └── ...                      # Generated client code
+├── migrations/                  # Atlas versioned migrations + atlas.sum
 ├── internal/
-│   ├── auth/                    # Feature: guest, login, register, refresh, logout, email verification, profile
+│   ├── auth/                    # Feature: guest, login, register, refresh, logout, profile
 │   │   ├── handler.go           # HTTP boundary
 │   │   ├── service.go           # Business rules / use cases
 │   │   ├── repository.go        # Persistence
@@ -27,7 +44,7 @@ Stack: **Gin** + **ent** + **Atlas** (versioned migrations).
 │   │   └── ...                  # Same file layout as auth
 │   └── platform/                # Shared infrastructure — no business logic
 │       ├── config/              # Env/config loading
-│       ├── database/            # ent client + transaction helpers
+│       ├── database/            # ent client, soft-delete registration, transactions
 │       ├── httpserver/          # Gin engine, base router, graceful shutdown
 │       ├── middleware/          # Auth, request ID, logging, recovery, rate limiting
 │       ├── requestctx/          # Neutral context keys (user ID, role) shared across features
@@ -53,7 +70,7 @@ concerns by file name.
 
 ### `service.go` — business rules
 
-- Implements use cases, authorization rules, and orchestration (e.g. "guest may read, user may create").
+- Implements use cases, authorization rules, and orchestration.
 - Depends on repository interfaces and `platform` services (security, storage, mailer).
 - Must not import `gin` or `ent`.
 - Knows nothing about HTTP; errors are typed (see `errors.go`), not status codes.
@@ -61,22 +78,20 @@ concerns by file name.
 ### `repository.go` — persistence
 
 - The only place that touches `*ent.Client` for this feature.
-- Exposes domain-oriented methods (`FindByEmail`, `ListPublished`, `CreateWithImages`), not a generic CRUD wrapper.
+- Exposes domain-oriented methods (`FindByEmail`, `ListPublished`, `CreateWithImages`).
 - Returns domain/ent models; no HTTP types.
-- Transaction boundaries are owned here or by a `platform/database` helper, not by handlers.
+- Transaction boundaries are owned here or by a `platform/database` helper.
 
 ### `dto.go` — API contracts
 
 - Request and response structs with JSON/form/multipart tags.
-- Explicit mapping to and from models. **Never serialize ent entities directly** — it leaks edges,
-  internal fields, and makes the API unstable.
+- Explicit mapping to and from models. **Never serialize ent entities directly**.
 - Mirrors the Android client contract: `{"data": ..., "message": ...}` on success,
   `{"errors": [{"type": ..., "message": ...}], "message": ...}` for validation errors.
 
 ### `routes.go` — route registration
 
 - Registers the feature's routes and middleware on a `*gin.RouterGroup`.
-- Keeps the route table next to the handlers instead of one global route file.
 - `cmd/api/main.go` stays a thin composition root that calls each feature's `RegisterRoutes`.
 
 ### `errors.go` — typed errors
@@ -96,6 +111,77 @@ concerns by file name.
   handlers, starts the server, and shuts it down gracefully.
 - Manual dependency injection only; no DI framework.
 
+## Data Model
+
+| Table | Notes |
+|---|---|
+| `users` | UUID v7 PK, soft delete, partial unique phone, case-insensitive unique email (normalize emails to lowercase in the service) |
+| `property_types` | `code` PK, seeded |
+| `facilities` | `code` PK, seeded |
+| `products` | UUID v7 PK, JSONB region payloads, enum/check constraints |
+| `product_images` | UUID v7 PK, ordered per product, cascade delete |
+| `product_facilities` | Composite PK `(product_id, facility_code)` via ent edge schema |
+
+### Soft delete
+
+- `users.deleted_at` is `NULL` for active users.
+- Queries through the ent user client automatically add `deleted_at IS NULL`.
+- Delete mutations are converted into updates that set `deleted_at`.
+- Use `mixin.SkipSoftDelete(ctx)` to include or permanently delete soft-deleted rows.
+
+## Database & Migrations
+
+- `ent/schema` is the source of truth for tables, columns, constraints, and regular indexes.
+- Generate ent code with:
+
+  ```sh
+  go generate ./ent
+  ```
+
+- Generate a migration with:
+
+  ```sh
+  atlas migrate diff <name> --env local
+  ```
+
+- Apply migrations with:
+
+  ```sh
+  atlas migrate apply --env local --url "$DATABASE_URL"
+  ```
+
+- Do not use `client.Schema.Create` (auto-migrate) in production.
+
+### Manual migration objects
+
+`migrations/*_add_functional_indexes_and_triggers.sql` contains objects ent cannot express:
+
+- `users_email_unique_idx` on `lower(email)` where `deleted_at IS NULL`
+- `(province->>'name')`, city, district, and village expression indexes
+- `set_updated_at()` and the `updated_at` triggers for `users`, `property_types`,
+  `facilities`, and `products`
+- `ON UPDATE CASCADE` on lookup-code foreign keys
+
+These object names are listed in `atlas.hcl` under `migration.exclude` so `atlas migrate diff`
+does not drop them. If one of these objects changes, add a new manual migration and keep the
+exclude list in sync. The functional indexes and triggers are intentionally outside the ent
+schema.
+
+### Reference data
+
+Reference-data seeds exist in two places:
+
+- `migrations/*_seed_reference_data.sql` for deployments
+- `cmd/seed/main.go` for local/development runs
+
+Run the Go seeder with:
+
+```sh
+DATABASE_URL="postgres://..." go run ./cmd/seed
+```
+
+Keep the seed values in both places in sync.
+
 ## Dependency Rules
 
 ```
@@ -113,22 +199,6 @@ cmd/api
 - Layer separation inside a feature is enforced by convention (one Go package). If a hard boundary
   is ever needed, split that feature into sub-packages later.
 
-## Database & Migrations
-
-- `ent/schema` is the source of truth. Do **not** maintain hand-written database entities.
-- Generate code with `go generate ./ent` (see `ent/generate.go`).
-- Generate versioned migrations with Atlas:
-
-  ```sh
-  atlas migrate diff <name> \
-    --dir "file://migrations" \
-    --to "ent://ent/schema" \
-    --dev-url "docker://<dialect>/<version>/<db>"
-  ```
-
-- Apply migrations with `atlas migrate apply`, not `client.Schema.Create` (auto-migrate) in production.
-- Add `atlas migrate lint` to CI to catch destructive or data-dependent changes.
-
 ## API Base Path
 
 The Android client uses `.../be-api/v1/` with `auth/` and `product/` sub-paths. Keep the router
@@ -136,8 +206,8 @@ prefix configurable so local, staging, and production base URLs can differ.
 
 ## Next Steps
 
-1. Add `atlas.hcl` once the database dialect is decided.
-2. Define `ent/schema` for `User`, `Product`, and `ProductImage`.
-3. Wire `cmd/api/main.go` and add a `/healthz` endpoint.
-4. Implement `auth` (guest + login + refresh) against the existing Pact contract.
-5. Add Pact provider verification under `test/pact`.
+1. Wire `cmd/api/main.go` (config, database, router, graceful shutdown) and add `/healthz`.
+2. Implement `auth` (guest + login + refresh + logout + profile) against the existing Pact contract.
+3. Implement `product` (list, detail, create) and image storage.
+4. Add Pact provider verification under `test/pact`.
+5. Add refresh-token and email-verification token tables for revocation and one-time use.
