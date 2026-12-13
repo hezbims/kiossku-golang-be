@@ -28,8 +28,7 @@ func (Product) Mixin() []ent.Mixin {
 func (Product) Fields() []ent.Field {
 	return []ent.Field{
 		field.UUID("id", uuid.UUID{}).
-			Default(newUUIDv7).
-			Annotations(entsql.DefaultExpr("uuidv7()")),
+			Default(newUUIDv7),
 		field.UUID("user_id", uuid.UUID{}),
 		field.String("property_type_code").
 			MaxLen(20).

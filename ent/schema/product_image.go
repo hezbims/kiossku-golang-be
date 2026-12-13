@@ -23,8 +23,7 @@ type ProductImage struct {
 func (ProductImage) Fields() []ent.Field {
 	return []ent.Field{
 		field.UUID("id", uuid.UUID{}).
-			Default(newUUIDv7).
-			Annotations(entsql.DefaultExpr("uuidv7()")),
+			Default(newUUIDv7),
 		field.UUID("product_id", uuid.UUID{}),
 		field.Enum("storage_type").
 			Values("local", "s3").

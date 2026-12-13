@@ -20,7 +20,7 @@ CREATE TABLE "property_types" (
 );
 -- Create "users" table
 CREATE TABLE "users" (
-  "id" uuid NOT NULL DEFAULT uuidv7(),
+  "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz NOT NULL DEFAULT now(),
   "deleted_at" timestamptz NULL,
@@ -37,7 +37,7 @@ CREATE INDEX "users_deleted_at_idx" ON "users" ("deleted_at");
 CREATE UNIQUE INDEX "users_phone_number_unique_idx" ON "users" ("phone_number") WHERE (deleted_at IS NULL);
 -- Create "products" table
 CREATE TABLE "products" (
-  "id" uuid NOT NULL DEFAULT uuidv7(),
+  "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz NOT NULL DEFAULT now(),
   "title" character varying(150) NOT NULL,
@@ -101,7 +101,7 @@ CREATE TABLE "product_facilities" (
 CREATE INDEX "product_facilities_facility_idx" ON "product_facilities" ("facility_code", "product_id");
 -- Create "product_images" table
 CREATE TABLE "product_images" (
-  "id" uuid NOT NULL DEFAULT uuidv7(),
+  "id" uuid NOT NULL,
   "storage_type" character varying(20) NOT NULL,
   "storage_key" text NOT NULL,
   "mime_type" character varying(100) NOT NULL,

@@ -30,8 +30,7 @@ func (User) Mixin() []ent.Mixin {
 func (User) Fields() []ent.Field {
 	return []ent.Field{
 		field.UUID("id", uuid.UUID{}).
-			Default(newUUIDv7).
-			Annotations(entsql.DefaultExpr("uuidv7()")),
+			Default(newUUIDv7),
 		field.String("full_name").
 			MaxLen(100).
 			SchemaType(map[string]string{dialect.Postgres: "varchar(100)"}),

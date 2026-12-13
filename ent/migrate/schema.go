@@ -26,7 +26,7 @@ var (
 	}
 	// ProductsColumns holds the columns for the "products" table.
 	ProductsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Default: schema.Expr("uuidv7()")},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "created_at", Type: field.TypeTime, Default: schema.Expr("now()")},
 		{Name: "updated_at", Type: field.TypeTime, Default: schema.Expr("now()")},
 		{Name: "title", Type: field.TypeString, Size: 150, SchemaType: map[string]string{"postgres": "varchar(150)"}},
@@ -135,7 +135,7 @@ var (
 	}
 	// ProductImagesColumns holds the columns for the "product_images" table.
 	ProductImagesColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Default: schema.Expr("uuidv7()")},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "storage_type", Type: field.TypeEnum, Enums: []string{"local", "s3"}, SchemaType: map[string]string{"postgres": "varchar(20)"}},
 		{Name: "storage_key", Type: field.TypeString, SchemaType: map[string]string{"postgres": "text"}},
 		{Name: "mime_type", Type: field.TypeString, Size: 100, SchemaType: map[string]string{"postgres": "varchar(100)"}},
@@ -189,7 +189,7 @@ var (
 	}
 	// UsersColumns holds the columns for the "users" table.
 	UsersColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeUUID, Default: schema.Expr("uuidv7()")},
+		{Name: "id", Type: field.TypeUUID},
 		{Name: "created_at", Type: field.TypeTime, Default: schema.Expr("now()")},
 		{Name: "updated_at", Type: field.TypeTime, Default: schema.Expr("now()")},
 		{Name: "deleted_at", Type: field.TypeTime, Nullable: true},
