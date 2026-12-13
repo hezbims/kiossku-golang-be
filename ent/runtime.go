@@ -223,8 +223,12 @@ func init() {
 	userDescEmail := userFields[2].Descriptor()
 	// user.EmailValidator is a validator for the "email" field. It is called by the builders before save.
 	user.EmailValidator = userDescEmail.Validators[0].(func(string) error)
+	// userDescPhoneCountryCode is the schema descriptor for phone_country_code field.
+	userDescPhoneCountryCode := userFields[3].Descriptor()
+	// user.PhoneCountryCodeValidator is a validator for the "phone_country_code" field. It is called by the builders before save.
+	user.PhoneCountryCodeValidator = userDescPhoneCountryCode.Validators[0].(func(string) error)
 	// userDescPhoneNumber is the schema descriptor for phone_number field.
-	userDescPhoneNumber := userFields[3].Descriptor()
+	userDescPhoneNumber := userFields[4].Descriptor()
 	// user.PhoneNumberValidator is a validator for the "phone_number" field. It is called by the builders before save.
 	user.PhoneNumberValidator = userDescPhoneNumber.Validators[0].(func(string) error)
 	// userDescID is the schema descriptor for id field.

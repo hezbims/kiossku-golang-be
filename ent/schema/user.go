@@ -37,6 +37,9 @@ func (User) Fields() []ent.Field {
 		field.String("email").
 			MaxLen(255).
 			SchemaType(map[string]string{dialect.Postgres: "varchar(255)"}),
+		field.String("phone_country_code").
+			MaxLen(3).
+			SchemaType(map[string]string{dialect.Postgres: "varchar(3)"}),
 		field.String("phone_number").
 			MaxLen(20).
 			SchemaType(map[string]string{dialect.Postgres: "varchar(20)"}),

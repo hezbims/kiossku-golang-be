@@ -81,6 +81,11 @@ func Email(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldEmail, v))
 }
 
+// PhoneCountryCode applies equality check predicate on the "phone_country_code" field. It's identical to PhoneCountryCodeEQ.
+func PhoneCountryCode(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldPhoneCountryCode, v))
+}
+
 // PhoneNumber applies equality check predicate on the "phone_number" field. It's identical to PhoneNumberEQ.
 func PhoneNumber(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldPhoneNumber, v))
@@ -354,6 +359,71 @@ func EmailEqualFold(v string) predicate.User {
 // EmailContainsFold applies the ContainsFold predicate on the "email" field.
 func EmailContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldEmail, v))
+}
+
+// PhoneCountryCodeEQ applies the EQ predicate on the "phone_country_code" field.
+func PhoneCountryCodeEQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeNEQ applies the NEQ predicate on the "phone_country_code" field.
+func PhoneCountryCodeNEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeIn applies the In predicate on the "phone_country_code" field.
+func PhoneCountryCodeIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldPhoneCountryCode, vs...))
+}
+
+// PhoneCountryCodeNotIn applies the NotIn predicate on the "phone_country_code" field.
+func PhoneCountryCodeNotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldPhoneCountryCode, vs...))
+}
+
+// PhoneCountryCodeGT applies the GT predicate on the "phone_country_code" field.
+func PhoneCountryCodeGT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeGTE applies the GTE predicate on the "phone_country_code" field.
+func PhoneCountryCodeGTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeLT applies the LT predicate on the "phone_country_code" field.
+func PhoneCountryCodeLT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeLTE applies the LTE predicate on the "phone_country_code" field.
+func PhoneCountryCodeLTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeContains applies the Contains predicate on the "phone_country_code" field.
+func PhoneCountryCodeContains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeHasPrefix applies the HasPrefix predicate on the "phone_country_code" field.
+func PhoneCountryCodeHasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeHasSuffix applies the HasSuffix predicate on the "phone_country_code" field.
+func PhoneCountryCodeHasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeEqualFold applies the EqualFold predicate on the "phone_country_code" field.
+func PhoneCountryCodeEqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldPhoneCountryCode, v))
+}
+
+// PhoneCountryCodeContainsFold applies the ContainsFold predicate on the "phone_country_code" field.
+func PhoneCountryCodeContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldPhoneCountryCode, v))
 }
 
 // PhoneNumberEQ applies the EQ predicate on the "phone_number" field.

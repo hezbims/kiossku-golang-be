@@ -92,6 +92,20 @@ func (_u *UserUpdate) SetNillableEmail(v *string) *UserUpdate {
 	return _u
 }
 
+// SetPhoneCountryCode sets the "phone_country_code" field.
+func (_u *UserUpdate) SetPhoneCountryCode(v string) *UserUpdate {
+	_u.mutation.SetPhoneCountryCode(v)
+	return _u
+}
+
+// SetNillablePhoneCountryCode sets the "phone_country_code" field if the given value is not nil.
+func (_u *UserUpdate) SetNillablePhoneCountryCode(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetPhoneCountryCode(*v)
+	}
+	return _u
+}
+
 // SetPhoneNumber sets the "phone_number" field.
 func (_u *UserUpdate) SetPhoneNumber(v string) *UserUpdate {
 	_u.mutation.SetPhoneNumber(v)
@@ -220,6 +234,11 @@ func (_u *UserUpdate) check() error {
 			return &ValidationError{Name: "email", err: fmt.Errorf(`ent: validator failed for field "User.email": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.PhoneCountryCode(); ok {
+		if err := user.PhoneCountryCodeValidator(v); err != nil {
+			return &ValidationError{Name: "phone_country_code", err: fmt.Errorf(`ent: validator failed for field "User.phone_country_code": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.PhoneNumber(); ok {
 		if err := user.PhoneNumberValidator(v); err != nil {
 			return &ValidationError{Name: "phone_number", err: fmt.Errorf(`ent: validator failed for field "User.phone_number": %w`, err)}
@@ -254,6 +273,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Email(); ok {
 		_spec.SetField(user.FieldEmail, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PhoneCountryCode(); ok {
+		_spec.SetField(user.FieldPhoneCountryCode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PhoneNumber(); ok {
 		_spec.SetField(user.FieldPhoneNumber, field.TypeString, value)
@@ -390,6 +412,20 @@ func (_u *UserUpdateOne) SetEmail(v string) *UserUpdateOne {
 func (_u *UserUpdateOne) SetNillableEmail(v *string) *UserUpdateOne {
 	if v != nil {
 		_u.SetEmail(*v)
+	}
+	return _u
+}
+
+// SetPhoneCountryCode sets the "phone_country_code" field.
+func (_u *UserUpdateOne) SetPhoneCountryCode(v string) *UserUpdateOne {
+	_u.mutation.SetPhoneCountryCode(v)
+	return _u
+}
+
+// SetNillablePhoneCountryCode sets the "phone_country_code" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillablePhoneCountryCode(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetPhoneCountryCode(*v)
 	}
 	return _u
 }
@@ -535,6 +571,11 @@ func (_u *UserUpdateOne) check() error {
 			return &ValidationError{Name: "email", err: fmt.Errorf(`ent: validator failed for field "User.email": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.PhoneCountryCode(); ok {
+		if err := user.PhoneCountryCodeValidator(v); err != nil {
+			return &ValidationError{Name: "phone_country_code", err: fmt.Errorf(`ent: validator failed for field "User.phone_country_code": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.PhoneNumber(); ok {
 		if err := user.PhoneNumberValidator(v); err != nil {
 			return &ValidationError{Name: "phone_number", err: fmt.Errorf(`ent: validator failed for field "User.phone_number": %w`, err)}
@@ -586,6 +627,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.Email(); ok {
 		_spec.SetField(user.FieldEmail, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PhoneCountryCode(); ok {
+		_spec.SetField(user.FieldPhoneCountryCode, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.PhoneNumber(); ok {
 		_spec.SetField(user.FieldPhoneNumber, field.TypeString, value)

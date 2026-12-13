@@ -79,6 +79,12 @@ func (_c *UserCreate) SetEmail(v string) *UserCreate {
 	return _c
 }
 
+// SetPhoneCountryCode sets the "phone_country_code" field.
+func (_c *UserCreate) SetPhoneCountryCode(v string) *UserCreate {
+	_c.mutation.SetPhoneCountryCode(v)
+	return _c
+}
+
 // SetPhoneNumber sets the "phone_number" field.
 func (_c *UserCreate) SetPhoneNumber(v string) *UserCreate {
 	_c.mutation.SetPhoneNumber(v)
@@ -201,6 +207,14 @@ func (_c *UserCreate) check() error {
 			return &ValidationError{Name: "email", err: fmt.Errorf(`ent: validator failed for field "User.email": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.PhoneCountryCode(); !ok {
+		return &ValidationError{Name: "phone_country_code", err: errors.New(`ent: missing required field "User.phone_country_code"`)}
+	}
+	if v, ok := _c.mutation.PhoneCountryCode(); ok {
+		if err := user.PhoneCountryCodeValidator(v); err != nil {
+			return &ValidationError{Name: "phone_country_code", err: fmt.Errorf(`ent: validator failed for field "User.phone_country_code": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.PhoneNumber(); !ok {
 		return &ValidationError{Name: "phone_number", err: errors.New(`ent: missing required field "User.phone_number"`)}
 	}
@@ -267,6 +281,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Email(); ok {
 		_spec.SetField(user.FieldEmail, field.TypeString, value)
 		_node.Email = value
+	}
+	if value, ok := _c.mutation.PhoneCountryCode(); ok {
+		_spec.SetField(user.FieldPhoneCountryCode, field.TypeString, value)
+		_node.PhoneCountryCode = value
 	}
 	if value, ok := _c.mutation.PhoneNumber(); ok {
 		_spec.SetField(user.FieldPhoneNumber, field.TypeString, value)
@@ -399,6 +417,18 @@ func (u *UserUpsert) SetEmail(v string) *UserUpsert {
 // UpdateEmail sets the "email" field to the value that was provided on create.
 func (u *UserUpsert) UpdateEmail() *UserUpsert {
 	u.SetExcluded(user.FieldEmail)
+	return u
+}
+
+// SetPhoneCountryCode sets the "phone_country_code" field.
+func (u *UserUpsert) SetPhoneCountryCode(v string) *UserUpsert {
+	u.Set(user.FieldPhoneCountryCode, v)
+	return u
+}
+
+// UpdatePhoneCountryCode sets the "phone_country_code" field to the value that was provided on create.
+func (u *UserUpsert) UpdatePhoneCountryCode() *UserUpsert {
+	u.SetExcluded(user.FieldPhoneCountryCode)
 	return u
 }
 
@@ -555,6 +585,20 @@ func (u *UserUpsertOne) SetEmail(v string) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateEmail() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateEmail()
+	})
+}
+
+// SetPhoneCountryCode sets the "phone_country_code" field.
+func (u *UserUpsertOne) SetPhoneCountryCode(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetPhoneCountryCode(v)
+	})
+}
+
+// UpdatePhoneCountryCode sets the "phone_country_code" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdatePhoneCountryCode() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdatePhoneCountryCode()
 	})
 }
 
@@ -885,6 +929,20 @@ func (u *UserUpsertBulk) SetEmail(v string) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateEmail() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateEmail()
+	})
+}
+
+// SetPhoneCountryCode sets the "phone_country_code" field.
+func (u *UserUpsertBulk) SetPhoneCountryCode(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetPhoneCountryCode(v)
+	})
+}
+
+// UpdatePhoneCountryCode sets the "phone_country_code" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdatePhoneCountryCode() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdatePhoneCountryCode()
 	})
 }
 

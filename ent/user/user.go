@@ -25,6 +25,8 @@ const (
 	FieldFullName = "full_name"
 	// FieldEmail holds the string denoting the email field in the database.
 	FieldEmail = "email"
+	// FieldPhoneCountryCode holds the string denoting the phone_country_code field in the database.
+	FieldPhoneCountryCode = "phone_country_code"
 	// FieldPhoneNumber holds the string denoting the phone_number field in the database.
 	FieldPhoneNumber = "phone_number"
 	// FieldPasswordHash holds the string denoting the password_hash field in the database.
@@ -52,6 +54,7 @@ var Columns = []string{
 	FieldDeletedAt,
 	FieldFullName,
 	FieldEmail,
+	FieldPhoneCountryCode,
 	FieldPhoneNumber,
 	FieldPasswordHash,
 	FieldEmailVerifiedAt,
@@ -76,6 +79,8 @@ var (
 	FullNameValidator func(string) error
 	// EmailValidator is a validator for the "email" field. It is called by the builders before save.
 	EmailValidator func(string) error
+	// PhoneCountryCodeValidator is a validator for the "phone_country_code" field. It is called by the builders before save.
+	PhoneCountryCodeValidator func(string) error
 	// PhoneNumberValidator is a validator for the "phone_number" field. It is called by the builders before save.
 	PhoneNumberValidator func(string) error
 	// DefaultID holds the default value on creation for the "id" field.
@@ -113,6 +118,11 @@ func ByFullName(opts ...sql.OrderTermOption) OrderOption {
 // ByEmail orders the results by the email field.
 func ByEmail(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEmail, opts...).ToFunc()
+}
+
+// ByPhoneCountryCode orders the results by the phone_country_code field.
+func ByPhoneCountryCode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPhoneCountryCode, opts...).ToFunc()
 }
 
 // ByPhoneNumber orders the results by the phone_number field.

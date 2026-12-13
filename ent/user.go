@@ -28,6 +28,8 @@ type User struct {
 	FullName string `json:"full_name,omitempty"`
 	// Email holds the value of the "email" field.
 	Email string `json:"email,omitempty"`
+	// PhoneCountryCode holds the value of the "phone_country_code" field.
+	PhoneCountryCode string `json:"phone_country_code,omitempty"`
 	// PhoneNumber holds the value of the "phone_number" field.
 	PhoneNumber string `json:"phone_number,omitempty"`
 	// PasswordHash holds the value of the "password_hash" field.
@@ -63,7 +65,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldFullName, user.FieldEmail, user.FieldPhoneNumber, user.FieldPasswordHash:
+		case user.FieldFullName, user.FieldEmail, user.FieldPhoneCountryCode, user.FieldPhoneNumber, user.FieldPasswordHash:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldDeletedAt, user.FieldEmailVerifiedAt:
 			values[i] = new(sql.NullTime)
@@ -120,6 +122,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field email", values[i])
 			} else if value.Valid {
 				_m.Email = value.String
+			}
+		case user.FieldPhoneCountryCode:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field phone_country_code", values[i])
+			} else if value.Valid {
+				_m.PhoneCountryCode = value.String
 			}
 		case user.FieldPhoneNumber:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -197,6 +205,9 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("email=")
 	builder.WriteString(_m.Email)
+	builder.WriteString(", ")
+	builder.WriteString("phone_country_code=")
+	builder.WriteString(_m.PhoneCountryCode)
 	builder.WriteString(", ")
 	builder.WriteString("phone_number=")
 	builder.WriteString(_m.PhoneNumber)
