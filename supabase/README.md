@@ -1,0 +1,20 @@
+# Supabase
+
+This directory holds the local configuration for your Supabase project, along with the migrations, functions, and seed data you add over time. Commit it to version control, but leave out local CLI state such as `.temp/` and any file with secrets, like `functions/.env`.
+
+Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
+
+[Supabase](https://supabase.com) is an open source Postgres development platform.
+
+# My Notes
+```
+supabase start --exclude imgproxy,gotrue,realtime,inbucket,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+```
+
+| Service	| Status  | Why it is kept or excluded |
+| :--- | :---: | :---: |
+| postgres | Running | Required for storage.buckets and `storage.objects` metadata. | 
+| storage-api | Running | The core object storage server.
+| kong | Running | Routes API and S3 requests to the storage container.
+| gotrue | Excluded | Required for RLS policies and authenticated uploads; can be excluded if only using S3 keys.
+| imgproxy | Excluded | image transformations (resizing/optimization).
