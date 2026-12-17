@@ -23,6 +23,8 @@ const (
 	FieldDeletedAt = "deleted_at"
 	// FieldFullName holds the string denoting the full_name field in the database.
 	FieldFullName = "full_name"
+	// FieldPhoneE164 holds the string denoting the phone_e164 field in the database.
+	FieldPhoneE164 = "phone_e164"
 	// EdgeProducts holds the string denoting the products edge name in mutations.
 	EdgeProducts = "products"
 	// Table holds the table name of the user in the database.
@@ -43,6 +45,7 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldDeletedAt,
 	FieldFullName,
+	FieldPhoneE164,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -62,6 +65,8 @@ var (
 	DefaultUpdatedAt func() time.Time
 	// FullNameValidator is a validator for the "full_name" field. It is called by the builders before save.
 	FullNameValidator func(string) error
+	// PhoneE164Validator is a validator for the "phone_e164" field. It is called by the builders before save.
+	PhoneE164Validator func(string) error
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -92,6 +97,11 @@ func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByFullName orders the results by the full_name field.
 func ByFullName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFullName, opts...).ToFunc()
+}
+
+// ByPhoneE164 orders the results by the phone_e164 field.
+func ByPhoneE164(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPhoneE164, opts...).ToFunc()
 }
 
 // ByProductsCount orders the results by products count.

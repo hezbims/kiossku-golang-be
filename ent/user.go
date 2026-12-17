@@ -26,6 +26,8 @@ type User struct {
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// FullName holds the value of the "full_name" field.
 	FullName string `json:"full_name,omitempty"`
+	// PhoneE164 holds the value of the "phone_e164" field.
+	PhoneE164 string `json:"phone_e164,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the UserQuery when eager-loading is set.
 	Edges        UserEdges `json:"edges"`
@@ -55,7 +57,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case user.FieldFullName:
+		case user.FieldFullName, user.FieldPhoneE164:
 			values[i] = new(sql.NullString)
 		case user.FieldCreatedAt, user.FieldUpdatedAt, user.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -106,6 +108,12 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field full_name", values[i])
 			} else if value.Valid {
 				_m.FullName = value.String
+			}
+		case user.FieldPhoneE164:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field phone_e164", values[i])
+			} else if value.Valid {
+				_m.PhoneE164 = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -161,6 +169,9 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("full_name=")
 	builder.WriteString(_m.FullName)
+	builder.WriteString(", ")
+	builder.WriteString("phone_e164=")
+	builder.WriteString(_m.PhoneE164)
 	builder.WriteByte(')')
 	return builder.String()
 }

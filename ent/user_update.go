@@ -78,6 +78,20 @@ func (_u *UserUpdate) SetNillableFullName(v *string) *UserUpdate {
 	return _u
 }
 
+// SetPhoneE164 sets the "phone_e164" field.
+func (_u *UserUpdate) SetPhoneE164(v string) *UserUpdate {
+	_u.mutation.SetPhoneE164(v)
+	return _u
+}
+
+// SetNillablePhoneE164 sets the "phone_e164" field if the given value is not nil.
+func (_u *UserUpdate) SetNillablePhoneE164(v *string) *UserUpdate {
+	if v != nil {
+		_u.SetPhoneE164(*v)
+	}
+	return _u
+}
+
 // AddProductIDs adds the "products" edge to the Product entity by IDs.
 func (_u *UserUpdate) AddProductIDs(ids ...uuid.UUID) *UserUpdate {
 	_u.mutation.AddProductIDs(ids...)
@@ -153,6 +167,11 @@ func (_u *UserUpdate) check() error {
 			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.PhoneE164(); ok {
+		if err := user.PhoneE164Validator(v); err != nil {
+			return &ValidationError{Name: "phone_e164", err: fmt.Errorf(`ent: validator failed for field "User.phone_e164": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -179,6 +198,9 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.FullName(); ok {
 		_spec.SetField(user.FieldFullName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PhoneE164(); ok {
+		_spec.SetField(user.FieldPhoneE164, field.TypeString, value)
 	}
 	if _u.mutation.ProductsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -293,6 +315,20 @@ func (_u *UserUpdateOne) SetNillableFullName(v *string) *UserUpdateOne {
 	return _u
 }
 
+// SetPhoneE164 sets the "phone_e164" field.
+func (_u *UserUpdateOne) SetPhoneE164(v string) *UserUpdateOne {
+	_u.mutation.SetPhoneE164(v)
+	return _u
+}
+
+// SetNillablePhoneE164 sets the "phone_e164" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillablePhoneE164(v *string) *UserUpdateOne {
+	if v != nil {
+		_u.SetPhoneE164(*v)
+	}
+	return _u
+}
+
 // AddProductIDs adds the "products" edge to the Product entity by IDs.
 func (_u *UserUpdateOne) AddProductIDs(ids ...uuid.UUID) *UserUpdateOne {
 	_u.mutation.AddProductIDs(ids...)
@@ -381,6 +417,11 @@ func (_u *UserUpdateOne) check() error {
 			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.PhoneE164(); ok {
+		if err := user.PhoneE164Validator(v); err != nil {
+			return &ValidationError{Name: "phone_e164", err: fmt.Errorf(`ent: validator failed for field "User.phone_e164": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -424,6 +465,9 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.FullName(); ok {
 		_spec.SetField(user.FieldFullName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.PhoneE164(); ok {
+		_spec.SetField(user.FieldPhoneE164, field.TypeString, value)
 	}
 	if _u.mutation.ProductsCleared() {
 		edge := &sqlgraph.EdgeSpec{

@@ -34,6 +34,9 @@ func (User) Fields() []ent.Field {
 		field.String("full_name").
 			MaxLen(100).
 			SchemaType(map[string]string{dialect.Postgres: "varchar(100)"}),
+		field.String("phone_e164").
+			MaxLen(16).
+			SchemaType(map[string]string{dialect.Postgres: "varchar(16)"}),
 	}
 }
 
@@ -48,6 +51,10 @@ func (User) Edges() []ent.Edge {
 // Indexes of the User.
 func (User) Indexes() []ent.Index {
 	return []ent.Index{
+		index.Fields("phone_e164").
+			Unique().
+			Annotations(entsql.IndexWhere("deleted_at IS NULL")).
+			StorageKey("users_phone_e164_unique_idx"),
 		index.Fields("deleted_at").
 			StorageKey("users_deleted_at_idx"),
 	}

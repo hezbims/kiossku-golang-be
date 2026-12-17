@@ -14,6 +14,8 @@ type Tx struct {
 	config
 	// Facility is the client for interacting with the Facility builders.
 	Facility *FacilityClient
+	// IdempotencyRecord is the client for interacting with the IdempotencyRecord builders.
+	IdempotencyRecord *IdempotencyRecordClient
 	// Product is the client for interacting with the Product builders.
 	Product *ProductClient
 	// ProductFacility is the client for interacting with the ProductFacility builders.
@@ -156,6 +158,7 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.Facility = NewFacilityClient(tx.config)
+	tx.IdempotencyRecord = NewIdempotencyRecordClient(tx.config)
 	tx.Product = NewProductClient(tx.config)
 	tx.ProductFacility = NewProductFacilityClient(tx.config)
 	tx.ProductImage = NewProductImageClient(tx.config)

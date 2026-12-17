@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/hezbims/kiossku-golang-be/ent/facility"
+	"github.com/hezbims/kiossku-golang-be/ent/idempotencyrecord"
 	"github.com/hezbims/kiossku-golang-be/ent/product"
 	"github.com/hezbims/kiossku-golang-be/ent/productfacility"
 	"github.com/hezbims/kiossku-golang-be/ent/productimage"
@@ -78,12 +79,13 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			facility.Table:        facility.ValidColumn,
-			product.Table:         product.ValidColumn,
-			productfacility.Table: productfacility.ValidColumn,
-			productimage.Table:    productimage.ValidColumn,
-			propertytype.Table:    propertytype.ValidColumn,
-			user.Table:            user.ValidColumn,
+			facility.Table:          facility.ValidColumn,
+			idempotencyrecord.Table: idempotencyrecord.ValidColumn,
+			product.Table:           product.ValidColumn,
+			productfacility.Table:   productfacility.ValidColumn,
+			productimage.Table:      productimage.ValidColumn,
+			propertytype.Table:      propertytype.ValidColumn,
+			user.Table:              user.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

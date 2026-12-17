@@ -47,11 +47,12 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	client, err := database.New(ctx, dsn)
+	db, err := database.New(ctx, dsn)
 	if err != nil {
 		log.Fatalf("open database: %v", err)
 	}
-	defer client.Close()
+	defer db.Close()
+	client := db.Client
 
 	for _, seed := range propertyTypes {
 		err := client.PropertyType.Create().

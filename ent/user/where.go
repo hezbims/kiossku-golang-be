@@ -76,6 +76,11 @@ func FullName(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldFullName, v))
 }
 
+// PhoneE164 applies equality check predicate on the "phone_e164" field. It's identical to PhoneE164EQ.
+func PhoneE164(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldPhoneE164, v))
+}
+
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
 func CreatedAtEQ(v time.Time) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCreatedAt, v))
@@ -269,6 +274,71 @@ func FullNameEqualFold(v string) predicate.User {
 // FullNameContainsFold applies the ContainsFold predicate on the "full_name" field.
 func FullNameContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldFullName, v))
+}
+
+// PhoneE164EQ applies the EQ predicate on the "phone_e164" field.
+func PhoneE164EQ(v string) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldPhoneE164, v))
+}
+
+// PhoneE164NEQ applies the NEQ predicate on the "phone_e164" field.
+func PhoneE164NEQ(v string) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldPhoneE164, v))
+}
+
+// PhoneE164In applies the In predicate on the "phone_e164" field.
+func PhoneE164In(vs ...string) predicate.User {
+	return predicate.User(sql.FieldIn(FieldPhoneE164, vs...))
+}
+
+// PhoneE164NotIn applies the NotIn predicate on the "phone_e164" field.
+func PhoneE164NotIn(vs ...string) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldPhoneE164, vs...))
+}
+
+// PhoneE164GT applies the GT predicate on the "phone_e164" field.
+func PhoneE164GT(v string) predicate.User {
+	return predicate.User(sql.FieldGT(FieldPhoneE164, v))
+}
+
+// PhoneE164GTE applies the GTE predicate on the "phone_e164" field.
+func PhoneE164GTE(v string) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldPhoneE164, v))
+}
+
+// PhoneE164LT applies the LT predicate on the "phone_e164" field.
+func PhoneE164LT(v string) predicate.User {
+	return predicate.User(sql.FieldLT(FieldPhoneE164, v))
+}
+
+// PhoneE164LTE applies the LTE predicate on the "phone_e164" field.
+func PhoneE164LTE(v string) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldPhoneE164, v))
+}
+
+// PhoneE164Contains applies the Contains predicate on the "phone_e164" field.
+func PhoneE164Contains(v string) predicate.User {
+	return predicate.User(sql.FieldContains(FieldPhoneE164, v))
+}
+
+// PhoneE164HasPrefix applies the HasPrefix predicate on the "phone_e164" field.
+func PhoneE164HasPrefix(v string) predicate.User {
+	return predicate.User(sql.FieldHasPrefix(FieldPhoneE164, v))
+}
+
+// PhoneE164HasSuffix applies the HasSuffix predicate on the "phone_e164" field.
+func PhoneE164HasSuffix(v string) predicate.User {
+	return predicate.User(sql.FieldHasSuffix(FieldPhoneE164, v))
+}
+
+// PhoneE164EqualFold applies the EqualFold predicate on the "phone_e164" field.
+func PhoneE164EqualFold(v string) predicate.User {
+	return predicate.User(sql.FieldEqualFold(FieldPhoneE164, v))
+}
+
+// PhoneE164ContainsFold applies the ContainsFold predicate on the "phone_e164" field.
+func PhoneE164ContainsFold(v string) predicate.User {
+	return predicate.User(sql.FieldContainsFold(FieldPhoneE164, v))
 }
 
 // HasProducts applies the HasEdge predicate on the "products" edge.

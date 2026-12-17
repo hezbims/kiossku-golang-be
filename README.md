@@ -203,10 +203,26 @@ cmd/api
 The Android client uses `.../be-api/v1/` with `auth/` and `product/` sub-paths. Keep the router
 prefix configurable so local, staging, and production base URLs can differ.
 
+## Registration API
+
+`POST /api/auth/register` validates registration data and signs the user up through Supabase Auth. The request requires an `Idempotency-Key` UUID v4 header and accepts `email`, `full_name`, `password`, `phone_country_code`, and `phone_number`.
+
+Configuration is documented in `.env.example`. In particular, the server needs `SUPABASE__PUBLISHABLE_KEY` (or `SUPABASE__ANON_KEY`) for signup and `DATABASE_URL` for profile/attempt storage and `auth.users` lookups.
+
+Phone verification via Supabase is intentionally deferred; phone is stored as `public.users.phone_e164` for now.
+
+### Pact provider verification
+
+The provider contract test is behind the `pact` build tag because it requires the Pact FFI library:
+
+```sh
+go run github.com/pact-foundation/pact-go/v2 install
+go test -tags=pact ./test/pact
+```
+
 ## Next Steps
 
-1. Wire `cmd/api/main.go` (config, database, router, graceful shutdown) and add `/healthz`.
-2. Implement `auth` (guest + login + refresh + logout + profile) against the existing Pact contract.
-3. Implement `product` (list, detail, create) and image storage.
-4. Add Pact provider verification under `test/pact`.
-5. Add refresh-token and email-verification token tables for revocation and one-time use.
+1. Implement `auth` login/profile features and backend Supabase JWT verification.
+2. Implement `product` (list, detail, create) and image storage.
+3. Add refresh-token and email-verification token tables for revocation and one-time use if needed alongside Supabase Auth.
+4. Add phone verification flow when required.

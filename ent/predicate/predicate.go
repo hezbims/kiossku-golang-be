@@ -9,6 +9,9 @@ import (
 // Facility is the predicate function for facility builders.
 type Facility func(*sql.Selector)
 
+// IdempotencyRecord is the predicate function for idempotencyrecord builders.
+type IdempotencyRecord func(*sql.Selector)
+
 // Product is the predicate function for product builders.
 type Product func(*sql.Selector)
 

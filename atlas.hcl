@@ -23,7 +23,9 @@ env "local" {
       "property_types.property_types_set_updated_at",
       "facilities.facilities_set_updated_at",
       "products.products_set_updated_at",
+      "idempotency_records.idempotency_records_set_updated_at",
       "set_updated_at",
+      "handle_new_auth_user",
     ]
   }
 }

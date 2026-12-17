@@ -73,6 +73,12 @@ func (_c *UserCreate) SetFullName(v string) *UserCreate {
 	return _c
 }
 
+// SetPhoneE164 sets the "phone_e164" field.
+func (_c *UserCreate) SetPhoneE164(v string) *UserCreate {
+	_c.mutation.SetPhoneE164(v)
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *UserCreate) SetID(v uuid.UUID) *UserCreate {
 	_c.mutation.SetID(v)
@@ -161,6 +167,14 @@ func (_c *UserCreate) check() error {
 			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.PhoneE164(); !ok {
+		return &ValidationError{Name: "phone_e164", err: errors.New(`ent: missing required field "User.phone_e164"`)}
+	}
+	if v, ok := _c.mutation.PhoneE164(); ok {
+		if err := user.PhoneE164Validator(v); err != nil {
+			return &ValidationError{Name: "phone_e164", err: fmt.Errorf(`ent: validator failed for field "User.phone_e164": %w`, err)}
+		}
+	}
 	return nil
 }
 
@@ -212,6 +226,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.FullName(); ok {
 		_spec.SetField(user.FieldFullName, field.TypeString, value)
 		_node.FullName = value
+	}
+	if value, ok := _c.mutation.PhoneE164(); ok {
+		_spec.SetField(user.FieldPhoneE164, field.TypeString, value)
+		_node.PhoneE164 = value
 	}
 	if nodes := _c.mutation.ProductsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -323,6 +341,18 @@ func (u *UserUpsert) UpdateFullName() *UserUpsert {
 	return u
 }
 
+// SetPhoneE164 sets the "phone_e164" field.
+func (u *UserUpsert) SetPhoneE164(v string) *UserUpsert {
+	u.Set(user.FieldPhoneE164, v)
+	return u
+}
+
+// UpdatePhoneE164 sets the "phone_e164" field to the value that was provided on create.
+func (u *UserUpsert) UpdatePhoneE164() *UserUpsert {
+	u.SetExcluded(user.FieldPhoneE164)
+	return u
+}
+
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -420,6 +450,20 @@ func (u *UserUpsertOne) SetFullName(v string) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateFullName() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFullName()
+	})
+}
+
+// SetPhoneE164 sets the "phone_e164" field.
+func (u *UserUpsertOne) SetPhoneE164(v string) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetPhoneE164(v)
+	})
+}
+
+// UpdatePhoneE164 sets the "phone_e164" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdatePhoneE164() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdatePhoneE164()
 	})
 }
 
@@ -687,6 +731,20 @@ func (u *UserUpsertBulk) SetFullName(v string) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateFullName() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFullName()
+	})
+}
+
+// SetPhoneE164 sets the "phone_e164" field.
+func (u *UserUpsertBulk) SetPhoneE164(v string) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetPhoneE164(v)
+	})
+}
+
+// UpdatePhoneE164 sets the "phone_e164" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdatePhoneE164() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdatePhoneE164()
 	})
 }
 

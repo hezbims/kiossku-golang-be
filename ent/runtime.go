@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hezbims/kiossku-golang-be/ent/facility"
+	"github.com/hezbims/kiossku-golang-be/ent/idempotencyrecord"
 	"github.com/hezbims/kiossku-golang-be/ent/product"
 	"github.com/hezbims/kiossku-golang-be/ent/productfacility"
 	"github.com/hezbims/kiossku-golang-be/ent/productimage"
@@ -62,6 +63,35 @@ func init() {
 			return nil
 		}
 	}()
+	idempotencyrecordMixin := schema.IdempotencyRecord{}.Mixin()
+	idempotencyrecordMixinFields0 := idempotencyrecordMixin[0].Fields()
+	_ = idempotencyrecordMixinFields0
+	idempotencyrecordFields := schema.IdempotencyRecord{}.Fields()
+	_ = idempotencyrecordFields
+	// idempotencyrecordDescCreatedAt is the schema descriptor for created_at field.
+	idempotencyrecordDescCreatedAt := idempotencyrecordMixinFields0[0].Descriptor()
+	// idempotencyrecord.DefaultCreatedAt holds the default value on creation for the created_at field.
+	idempotencyrecord.DefaultCreatedAt = idempotencyrecordDescCreatedAt.Default.(func() time.Time)
+	// idempotencyrecordDescUpdatedAt is the schema descriptor for updated_at field.
+	idempotencyrecordDescUpdatedAt := idempotencyrecordMixinFields0[1].Descriptor()
+	// idempotencyrecord.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	idempotencyrecord.DefaultUpdatedAt = idempotencyrecordDescUpdatedAt.Default.(func() time.Time)
+	// idempotencyrecordDescScope is the schema descriptor for scope field.
+	idempotencyrecordDescScope := idempotencyrecordFields[1].Descriptor()
+	// idempotencyrecord.ScopeValidator is a validator for the "scope" field. It is called by the builders before save.
+	idempotencyrecord.ScopeValidator = idempotencyrecordDescScope.Validators[0].(func(string) error)
+	// idempotencyrecordDescSubject is the schema descriptor for subject field.
+	idempotencyrecordDescSubject := idempotencyrecordFields[2].Descriptor()
+	// idempotencyrecord.SubjectValidator is a validator for the "subject" field. It is called by the builders before save.
+	idempotencyrecord.SubjectValidator = idempotencyrecordDescSubject.Validators[0].(func(string) error)
+	// idempotencyrecordDescRequestHash is the schema descriptor for request_hash field.
+	idempotencyrecordDescRequestHash := idempotencyrecordFields[4].Descriptor()
+	// idempotencyrecord.RequestHashValidator is a validator for the "request_hash" field. It is called by the builders before save.
+	idempotencyrecord.RequestHashValidator = idempotencyrecordDescRequestHash.Validators[0].(func(string) error)
+	// idempotencyrecordDescID is the schema descriptor for id field.
+	idempotencyrecordDescID := idempotencyrecordFields[0].Descriptor()
+	// idempotencyrecord.DefaultID holds the default value on creation for the id field.
+	idempotencyrecord.DefaultID = idempotencyrecordDescID.Default.(func() uuid.UUID)
 	productMixin := schema.Product{}.Mixin()
 	productMixinFields0 := productMixin[0].Fields()
 	_ = productMixinFields0
@@ -219,6 +249,10 @@ func init() {
 	userDescFullName := userFields[1].Descriptor()
 	// user.FullNameValidator is a validator for the "full_name" field. It is called by the builders before save.
 	user.FullNameValidator = userDescFullName.Validators[0].(func(string) error)
+	// userDescPhoneE164 is the schema descriptor for phone_e164 field.
+	userDescPhoneE164 := userFields[2].Descriptor()
+	// user.PhoneE164Validator is a validator for the "phone_e164" field. It is called by the builders before save.
+	user.PhoneE164Validator = userDescPhoneE164.Validators[0].(func(string) error)
 	// userDescID is the schema descriptor for id field.
 	userDescID := userFields[0].Descriptor()
 	// user.DefaultID holds the default value on creation for the id field.
