@@ -73,44 +73,6 @@ func (_c *UserCreate) SetFullName(v string) *UserCreate {
 	return _c
 }
 
-// SetEmail sets the "email" field.
-func (_c *UserCreate) SetEmail(v string) *UserCreate {
-	_c.mutation.SetEmail(v)
-	return _c
-}
-
-// SetPhoneCountryCode sets the "phone_country_code" field.
-func (_c *UserCreate) SetPhoneCountryCode(v string) *UserCreate {
-	_c.mutation.SetPhoneCountryCode(v)
-	return _c
-}
-
-// SetPhoneNumber sets the "phone_number" field.
-func (_c *UserCreate) SetPhoneNumber(v string) *UserCreate {
-	_c.mutation.SetPhoneNumber(v)
-	return _c
-}
-
-// SetPasswordHash sets the "password_hash" field.
-func (_c *UserCreate) SetPasswordHash(v string) *UserCreate {
-	_c.mutation.SetPasswordHash(v)
-	return _c
-}
-
-// SetEmailVerifiedAt sets the "email_verified_at" field.
-func (_c *UserCreate) SetEmailVerifiedAt(v time.Time) *UserCreate {
-	_c.mutation.SetEmailVerifiedAt(v)
-	return _c
-}
-
-// SetNillableEmailVerifiedAt sets the "email_verified_at" field if the given value is not nil.
-func (_c *UserCreate) SetNillableEmailVerifiedAt(v *time.Time) *UserCreate {
-	if v != nil {
-		_c.SetEmailVerifiedAt(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *UserCreate) SetID(v uuid.UUID) *UserCreate {
 	_c.mutation.SetID(v)
@@ -199,33 +161,6 @@ func (_c *UserCreate) check() error {
 			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.Email(); !ok {
-		return &ValidationError{Name: "email", err: errors.New(`ent: missing required field "User.email"`)}
-	}
-	if v, ok := _c.mutation.Email(); ok {
-		if err := user.EmailValidator(v); err != nil {
-			return &ValidationError{Name: "email", err: fmt.Errorf(`ent: validator failed for field "User.email": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.PhoneCountryCode(); !ok {
-		return &ValidationError{Name: "phone_country_code", err: errors.New(`ent: missing required field "User.phone_country_code"`)}
-	}
-	if v, ok := _c.mutation.PhoneCountryCode(); ok {
-		if err := user.PhoneCountryCodeValidator(v); err != nil {
-			return &ValidationError{Name: "phone_country_code", err: fmt.Errorf(`ent: validator failed for field "User.phone_country_code": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.PhoneNumber(); !ok {
-		return &ValidationError{Name: "phone_number", err: errors.New(`ent: missing required field "User.phone_number"`)}
-	}
-	if v, ok := _c.mutation.PhoneNumber(); ok {
-		if err := user.PhoneNumberValidator(v); err != nil {
-			return &ValidationError{Name: "phone_number", err: fmt.Errorf(`ent: validator failed for field "User.phone_number": %w`, err)}
-		}
-	}
-	if _, ok := _c.mutation.PasswordHash(); !ok {
-		return &ValidationError{Name: "password_hash", err: errors.New(`ent: missing required field "User.password_hash"`)}
-	}
 	return nil
 }
 
@@ -277,26 +212,6 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.FullName(); ok {
 		_spec.SetField(user.FieldFullName, field.TypeString, value)
 		_node.FullName = value
-	}
-	if value, ok := _c.mutation.Email(); ok {
-		_spec.SetField(user.FieldEmail, field.TypeString, value)
-		_node.Email = value
-	}
-	if value, ok := _c.mutation.PhoneCountryCode(); ok {
-		_spec.SetField(user.FieldPhoneCountryCode, field.TypeString, value)
-		_node.PhoneCountryCode = value
-	}
-	if value, ok := _c.mutation.PhoneNumber(); ok {
-		_spec.SetField(user.FieldPhoneNumber, field.TypeString, value)
-		_node.PhoneNumber = value
-	}
-	if value, ok := _c.mutation.PasswordHash(); ok {
-		_spec.SetField(user.FieldPasswordHash, field.TypeString, value)
-		_node.PasswordHash = value
-	}
-	if value, ok := _c.mutation.EmailVerifiedAt(); ok {
-		_spec.SetField(user.FieldEmailVerifiedAt, field.TypeTime, value)
-		_node.EmailVerifiedAt = &value
 	}
 	if nodes := _c.mutation.ProductsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -408,72 +323,6 @@ func (u *UserUpsert) UpdateFullName() *UserUpsert {
 	return u
 }
 
-// SetEmail sets the "email" field.
-func (u *UserUpsert) SetEmail(v string) *UserUpsert {
-	u.Set(user.FieldEmail, v)
-	return u
-}
-
-// UpdateEmail sets the "email" field to the value that was provided on create.
-func (u *UserUpsert) UpdateEmail() *UserUpsert {
-	u.SetExcluded(user.FieldEmail)
-	return u
-}
-
-// SetPhoneCountryCode sets the "phone_country_code" field.
-func (u *UserUpsert) SetPhoneCountryCode(v string) *UserUpsert {
-	u.Set(user.FieldPhoneCountryCode, v)
-	return u
-}
-
-// UpdatePhoneCountryCode sets the "phone_country_code" field to the value that was provided on create.
-func (u *UserUpsert) UpdatePhoneCountryCode() *UserUpsert {
-	u.SetExcluded(user.FieldPhoneCountryCode)
-	return u
-}
-
-// SetPhoneNumber sets the "phone_number" field.
-func (u *UserUpsert) SetPhoneNumber(v string) *UserUpsert {
-	u.Set(user.FieldPhoneNumber, v)
-	return u
-}
-
-// UpdatePhoneNumber sets the "phone_number" field to the value that was provided on create.
-func (u *UserUpsert) UpdatePhoneNumber() *UserUpsert {
-	u.SetExcluded(user.FieldPhoneNumber)
-	return u
-}
-
-// SetPasswordHash sets the "password_hash" field.
-func (u *UserUpsert) SetPasswordHash(v string) *UserUpsert {
-	u.Set(user.FieldPasswordHash, v)
-	return u
-}
-
-// UpdatePasswordHash sets the "password_hash" field to the value that was provided on create.
-func (u *UserUpsert) UpdatePasswordHash() *UserUpsert {
-	u.SetExcluded(user.FieldPasswordHash)
-	return u
-}
-
-// SetEmailVerifiedAt sets the "email_verified_at" field.
-func (u *UserUpsert) SetEmailVerifiedAt(v time.Time) *UserUpsert {
-	u.Set(user.FieldEmailVerifiedAt, v)
-	return u
-}
-
-// UpdateEmailVerifiedAt sets the "email_verified_at" field to the value that was provided on create.
-func (u *UserUpsert) UpdateEmailVerifiedAt() *UserUpsert {
-	u.SetExcluded(user.FieldEmailVerifiedAt)
-	return u
-}
-
-// ClearEmailVerifiedAt clears the value of the "email_verified_at" field.
-func (u *UserUpsert) ClearEmailVerifiedAt() *UserUpsert {
-	u.SetNull(user.FieldEmailVerifiedAt)
-	return u
-}
-
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
 //
@@ -571,83 +420,6 @@ func (u *UserUpsertOne) SetFullName(v string) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateFullName() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFullName()
-	})
-}
-
-// SetEmail sets the "email" field.
-func (u *UserUpsertOne) SetEmail(v string) *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.SetEmail(v)
-	})
-}
-
-// UpdateEmail sets the "email" field to the value that was provided on create.
-func (u *UserUpsertOne) UpdateEmail() *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdateEmail()
-	})
-}
-
-// SetPhoneCountryCode sets the "phone_country_code" field.
-func (u *UserUpsertOne) SetPhoneCountryCode(v string) *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.SetPhoneCountryCode(v)
-	})
-}
-
-// UpdatePhoneCountryCode sets the "phone_country_code" field to the value that was provided on create.
-func (u *UserUpsertOne) UpdatePhoneCountryCode() *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdatePhoneCountryCode()
-	})
-}
-
-// SetPhoneNumber sets the "phone_number" field.
-func (u *UserUpsertOne) SetPhoneNumber(v string) *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.SetPhoneNumber(v)
-	})
-}
-
-// UpdatePhoneNumber sets the "phone_number" field to the value that was provided on create.
-func (u *UserUpsertOne) UpdatePhoneNumber() *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdatePhoneNumber()
-	})
-}
-
-// SetPasswordHash sets the "password_hash" field.
-func (u *UserUpsertOne) SetPasswordHash(v string) *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.SetPasswordHash(v)
-	})
-}
-
-// UpdatePasswordHash sets the "password_hash" field to the value that was provided on create.
-func (u *UserUpsertOne) UpdatePasswordHash() *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdatePasswordHash()
-	})
-}
-
-// SetEmailVerifiedAt sets the "email_verified_at" field.
-func (u *UserUpsertOne) SetEmailVerifiedAt(v time.Time) *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.SetEmailVerifiedAt(v)
-	})
-}
-
-// UpdateEmailVerifiedAt sets the "email_verified_at" field to the value that was provided on create.
-func (u *UserUpsertOne) UpdateEmailVerifiedAt() *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdateEmailVerifiedAt()
-	})
-}
-
-// ClearEmailVerifiedAt clears the value of the "email_verified_at" field.
-func (u *UserUpsertOne) ClearEmailVerifiedAt() *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.ClearEmailVerifiedAt()
 	})
 }
 
@@ -915,83 +687,6 @@ func (u *UserUpsertBulk) SetFullName(v string) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateFullName() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateFullName()
-	})
-}
-
-// SetEmail sets the "email" field.
-func (u *UserUpsertBulk) SetEmail(v string) *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.SetEmail(v)
-	})
-}
-
-// UpdateEmail sets the "email" field to the value that was provided on create.
-func (u *UserUpsertBulk) UpdateEmail() *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdateEmail()
-	})
-}
-
-// SetPhoneCountryCode sets the "phone_country_code" field.
-func (u *UserUpsertBulk) SetPhoneCountryCode(v string) *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.SetPhoneCountryCode(v)
-	})
-}
-
-// UpdatePhoneCountryCode sets the "phone_country_code" field to the value that was provided on create.
-func (u *UserUpsertBulk) UpdatePhoneCountryCode() *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdatePhoneCountryCode()
-	})
-}
-
-// SetPhoneNumber sets the "phone_number" field.
-func (u *UserUpsertBulk) SetPhoneNumber(v string) *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.SetPhoneNumber(v)
-	})
-}
-
-// UpdatePhoneNumber sets the "phone_number" field to the value that was provided on create.
-func (u *UserUpsertBulk) UpdatePhoneNumber() *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdatePhoneNumber()
-	})
-}
-
-// SetPasswordHash sets the "password_hash" field.
-func (u *UserUpsertBulk) SetPasswordHash(v string) *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.SetPasswordHash(v)
-	})
-}
-
-// UpdatePasswordHash sets the "password_hash" field to the value that was provided on create.
-func (u *UserUpsertBulk) UpdatePasswordHash() *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdatePasswordHash()
-	})
-}
-
-// SetEmailVerifiedAt sets the "email_verified_at" field.
-func (u *UserUpsertBulk) SetEmailVerifiedAt(v time.Time) *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.SetEmailVerifiedAt(v)
-	})
-}
-
-// UpdateEmailVerifiedAt sets the "email_verified_at" field to the value that was provided on create.
-func (u *UserUpsertBulk) UpdateEmailVerifiedAt() *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdateEmailVerifiedAt()
-	})
-}
-
-// ClearEmailVerifiedAt clears the value of the "email_verified_at" field.
-func (u *UserUpsertBulk) ClearEmailVerifiedAt() *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.ClearEmailVerifiedAt()
 	})
 }
 

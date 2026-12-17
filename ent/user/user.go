@@ -23,16 +23,6 @@ const (
 	FieldDeletedAt = "deleted_at"
 	// FieldFullName holds the string denoting the full_name field in the database.
 	FieldFullName = "full_name"
-	// FieldEmail holds the string denoting the email field in the database.
-	FieldEmail = "email"
-	// FieldPhoneCountryCode holds the string denoting the phone_country_code field in the database.
-	FieldPhoneCountryCode = "phone_country_code"
-	// FieldPhoneNumber holds the string denoting the phone_number field in the database.
-	FieldPhoneNumber = "phone_number"
-	// FieldPasswordHash holds the string denoting the password_hash field in the database.
-	FieldPasswordHash = "password_hash"
-	// FieldEmailVerifiedAt holds the string denoting the email_verified_at field in the database.
-	FieldEmailVerifiedAt = "email_verified_at"
 	// EdgeProducts holds the string denoting the products edge name in mutations.
 	EdgeProducts = "products"
 	// Table holds the table name of the user in the database.
@@ -53,11 +43,6 @@ var Columns = []string{
 	FieldUpdatedAt,
 	FieldDeletedAt,
 	FieldFullName,
-	FieldEmail,
-	FieldPhoneCountryCode,
-	FieldPhoneNumber,
-	FieldPasswordHash,
-	FieldEmailVerifiedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -77,12 +62,6 @@ var (
 	DefaultUpdatedAt func() time.Time
 	// FullNameValidator is a validator for the "full_name" field. It is called by the builders before save.
 	FullNameValidator func(string) error
-	// EmailValidator is a validator for the "email" field. It is called by the builders before save.
-	EmailValidator func(string) error
-	// PhoneCountryCodeValidator is a validator for the "phone_country_code" field. It is called by the builders before save.
-	PhoneCountryCodeValidator func(string) error
-	// PhoneNumberValidator is a validator for the "phone_number" field. It is called by the builders before save.
-	PhoneNumberValidator func(string) error
 	// DefaultID holds the default value on creation for the "id" field.
 	DefaultID func() uuid.UUID
 )
@@ -113,31 +92,6 @@ func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByFullName orders the results by the full_name field.
 func ByFullName(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFullName, opts...).ToFunc()
-}
-
-// ByEmail orders the results by the email field.
-func ByEmail(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldEmail, opts...).ToFunc()
-}
-
-// ByPhoneCountryCode orders the results by the phone_country_code field.
-func ByPhoneCountryCode(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldPhoneCountryCode, opts...).ToFunc()
-}
-
-// ByPhoneNumber orders the results by the phone_number field.
-func ByPhoneNumber(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldPhoneNumber, opts...).ToFunc()
-}
-
-// ByPasswordHash orders the results by the password_hash field.
-func ByPasswordHash(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldPasswordHash, opts...).ToFunc()
-}
-
-// ByEmailVerifiedAt orders the results by the email_verified_at field.
-func ByEmailVerifiedAt(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldEmailVerifiedAt, opts...).ToFunc()
 }
 
 // ByProductsCount orders the results by products count.

@@ -4777,25 +4777,20 @@ func (m *PropertyTypeMutation) ResetEdge(name string) error {
 // UserMutation represents an operation that mutates the User nodes in the graph.
 type UserMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *uuid.UUID
-	created_at         *time.Time
-	updated_at         *time.Time
-	deleted_at         *time.Time
-	full_name          *string
-	email              *string
-	phone_country_code *string
-	phone_number       *string
-	password_hash      *string
-	email_verified_at  *time.Time
-	clearedFields      map[string]struct{}
-	products           map[uuid.UUID]struct{}
-	removedproducts    map[uuid.UUID]struct{}
-	clearedproducts    bool
-	done               bool
-	oldValue           func(context.Context) (*User, error)
-	predicates         []predicate.User
+	op              Op
+	typ             string
+	id              *uuid.UUID
+	created_at      *time.Time
+	updated_at      *time.Time
+	deleted_at      *time.Time
+	full_name       *string
+	clearedFields   map[string]struct{}
+	products        map[uuid.UUID]struct{}
+	removedproducts map[uuid.UUID]struct{}
+	clearedproducts bool
+	done            bool
+	oldValue        func(context.Context) (*User, error)
+	predicates      []predicate.User
 }
 
 var _ ent.Mutation = (*UserMutation)(nil)
@@ -5059,199 +5054,6 @@ func (m *UserMutation) ResetFullName() {
 	m.full_name = nil
 }
 
-// SetEmail sets the "email" field.
-func (m *UserMutation) SetEmail(s string) {
-	m.email = &s
-}
-
-// Email returns the value of the "email" field in the mutation.
-func (m *UserMutation) Email() (r string, exists bool) {
-	v := m.email
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldEmail returns the old "email" field's value of the User entity.
-// If the User object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserMutation) OldEmail(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldEmail is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldEmail requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldEmail: %w", err)
-	}
-	return oldValue.Email, nil
-}
-
-// ResetEmail resets all changes to the "email" field.
-func (m *UserMutation) ResetEmail() {
-	m.email = nil
-}
-
-// SetPhoneCountryCode sets the "phone_country_code" field.
-func (m *UserMutation) SetPhoneCountryCode(s string) {
-	m.phone_country_code = &s
-}
-
-// PhoneCountryCode returns the value of the "phone_country_code" field in the mutation.
-func (m *UserMutation) PhoneCountryCode() (r string, exists bool) {
-	v := m.phone_country_code
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldPhoneCountryCode returns the old "phone_country_code" field's value of the User entity.
-// If the User object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserMutation) OldPhoneCountryCode(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldPhoneCountryCode is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldPhoneCountryCode requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPhoneCountryCode: %w", err)
-	}
-	return oldValue.PhoneCountryCode, nil
-}
-
-// ResetPhoneCountryCode resets all changes to the "phone_country_code" field.
-func (m *UserMutation) ResetPhoneCountryCode() {
-	m.phone_country_code = nil
-}
-
-// SetPhoneNumber sets the "phone_number" field.
-func (m *UserMutation) SetPhoneNumber(s string) {
-	m.phone_number = &s
-}
-
-// PhoneNumber returns the value of the "phone_number" field in the mutation.
-func (m *UserMutation) PhoneNumber() (r string, exists bool) {
-	v := m.phone_number
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldPhoneNumber returns the old "phone_number" field's value of the User entity.
-// If the User object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserMutation) OldPhoneNumber(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldPhoneNumber is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldPhoneNumber requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPhoneNumber: %w", err)
-	}
-	return oldValue.PhoneNumber, nil
-}
-
-// ResetPhoneNumber resets all changes to the "phone_number" field.
-func (m *UserMutation) ResetPhoneNumber() {
-	m.phone_number = nil
-}
-
-// SetPasswordHash sets the "password_hash" field.
-func (m *UserMutation) SetPasswordHash(s string) {
-	m.password_hash = &s
-}
-
-// PasswordHash returns the value of the "password_hash" field in the mutation.
-func (m *UserMutation) PasswordHash() (r string, exists bool) {
-	v := m.password_hash
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldPasswordHash returns the old "password_hash" field's value of the User entity.
-// If the User object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserMutation) OldPasswordHash(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldPasswordHash is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldPasswordHash requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPasswordHash: %w", err)
-	}
-	return oldValue.PasswordHash, nil
-}
-
-// ResetPasswordHash resets all changes to the "password_hash" field.
-func (m *UserMutation) ResetPasswordHash() {
-	m.password_hash = nil
-}
-
-// SetEmailVerifiedAt sets the "email_verified_at" field.
-func (m *UserMutation) SetEmailVerifiedAt(t time.Time) {
-	m.email_verified_at = &t
-}
-
-// EmailVerifiedAt returns the value of the "email_verified_at" field in the mutation.
-func (m *UserMutation) EmailVerifiedAt() (r time.Time, exists bool) {
-	v := m.email_verified_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldEmailVerifiedAt returns the old "email_verified_at" field's value of the User entity.
-// If the User object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserMutation) OldEmailVerifiedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldEmailVerifiedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldEmailVerifiedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldEmailVerifiedAt: %w", err)
-	}
-	return oldValue.EmailVerifiedAt, nil
-}
-
-// ClearEmailVerifiedAt clears the value of the "email_verified_at" field.
-func (m *UserMutation) ClearEmailVerifiedAt() {
-	m.email_verified_at = nil
-	m.clearedFields[user.FieldEmailVerifiedAt] = struct{}{}
-}
-
-// EmailVerifiedAtCleared returns if the "email_verified_at" field was cleared in this mutation.
-func (m *UserMutation) EmailVerifiedAtCleared() bool {
-	_, ok := m.clearedFields[user.FieldEmailVerifiedAt]
-	return ok
-}
-
-// ResetEmailVerifiedAt resets all changes to the "email_verified_at" field.
-func (m *UserMutation) ResetEmailVerifiedAt() {
-	m.email_verified_at = nil
-	delete(m.clearedFields, user.FieldEmailVerifiedAt)
-}
-
 // AddProductIDs adds the "products" edge to the Product entity by ids.
 func (m *UserMutation) AddProductIDs(ids ...uuid.UUID) {
 	if m.products == nil {
@@ -5340,7 +5142,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 4)
 	if m.created_at != nil {
 		fields = append(fields, user.FieldCreatedAt)
 	}
@@ -5352,21 +5154,6 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.full_name != nil {
 		fields = append(fields, user.FieldFullName)
-	}
-	if m.email != nil {
-		fields = append(fields, user.FieldEmail)
-	}
-	if m.phone_country_code != nil {
-		fields = append(fields, user.FieldPhoneCountryCode)
-	}
-	if m.phone_number != nil {
-		fields = append(fields, user.FieldPhoneNumber)
-	}
-	if m.password_hash != nil {
-		fields = append(fields, user.FieldPasswordHash)
-	}
-	if m.email_verified_at != nil {
-		fields = append(fields, user.FieldEmailVerifiedAt)
 	}
 	return fields
 }
@@ -5384,16 +5171,6 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.DeletedAt()
 	case user.FieldFullName:
 		return m.FullName()
-	case user.FieldEmail:
-		return m.Email()
-	case user.FieldPhoneCountryCode:
-		return m.PhoneCountryCode()
-	case user.FieldPhoneNumber:
-		return m.PhoneNumber()
-	case user.FieldPasswordHash:
-		return m.PasswordHash()
-	case user.FieldEmailVerifiedAt:
-		return m.EmailVerifiedAt()
 	}
 	return nil, false
 }
@@ -5411,16 +5188,6 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldDeletedAt(ctx)
 	case user.FieldFullName:
 		return m.OldFullName(ctx)
-	case user.FieldEmail:
-		return m.OldEmail(ctx)
-	case user.FieldPhoneCountryCode:
-		return m.OldPhoneCountryCode(ctx)
-	case user.FieldPhoneNumber:
-		return m.OldPhoneNumber(ctx)
-	case user.FieldPasswordHash:
-		return m.OldPasswordHash(ctx)
-	case user.FieldEmailVerifiedAt:
-		return m.OldEmailVerifiedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown User field %s", name)
 }
@@ -5458,41 +5225,6 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetFullName(v)
 		return nil
-	case user.FieldEmail:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetEmail(v)
-		return nil
-	case user.FieldPhoneCountryCode:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetPhoneCountryCode(v)
-		return nil
-	case user.FieldPhoneNumber:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetPhoneNumber(v)
-		return nil
-	case user.FieldPasswordHash:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetPasswordHash(v)
-		return nil
-	case user.FieldEmailVerifiedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetEmailVerifiedAt(v)
-		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)
 }
@@ -5526,9 +5258,6 @@ func (m *UserMutation) ClearedFields() []string {
 	if m.FieldCleared(user.FieldDeletedAt) {
 		fields = append(fields, user.FieldDeletedAt)
 	}
-	if m.FieldCleared(user.FieldEmailVerifiedAt) {
-		fields = append(fields, user.FieldEmailVerifiedAt)
-	}
 	return fields
 }
 
@@ -5545,9 +5274,6 @@ func (m *UserMutation) ClearField(name string) error {
 	switch name {
 	case user.FieldDeletedAt:
 		m.ClearDeletedAt()
-		return nil
-	case user.FieldEmailVerifiedAt:
-		m.ClearEmailVerifiedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown User nullable field %s", name)
@@ -5568,21 +5294,6 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldFullName:
 		m.ResetFullName()
-		return nil
-	case user.FieldEmail:
-		m.ResetEmail()
-		return nil
-	case user.FieldPhoneCountryCode:
-		m.ResetPhoneCountryCode()
-		return nil
-	case user.FieldPhoneNumber:
-		m.ResetPhoneNumber()
-		return nil
-	case user.FieldPasswordHash:
-		m.ResetPasswordHash()
-		return nil
-	case user.FieldEmailVerifiedAt:
-		m.ResetEmailVerifiedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown User field %s", name)

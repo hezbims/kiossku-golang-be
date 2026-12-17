@@ -78,82 +78,6 @@ func (_u *UserUpdate) SetNillableFullName(v *string) *UserUpdate {
 	return _u
 }
 
-// SetEmail sets the "email" field.
-func (_u *UserUpdate) SetEmail(v string) *UserUpdate {
-	_u.mutation.SetEmail(v)
-	return _u
-}
-
-// SetNillableEmail sets the "email" field if the given value is not nil.
-func (_u *UserUpdate) SetNillableEmail(v *string) *UserUpdate {
-	if v != nil {
-		_u.SetEmail(*v)
-	}
-	return _u
-}
-
-// SetPhoneCountryCode sets the "phone_country_code" field.
-func (_u *UserUpdate) SetPhoneCountryCode(v string) *UserUpdate {
-	_u.mutation.SetPhoneCountryCode(v)
-	return _u
-}
-
-// SetNillablePhoneCountryCode sets the "phone_country_code" field if the given value is not nil.
-func (_u *UserUpdate) SetNillablePhoneCountryCode(v *string) *UserUpdate {
-	if v != nil {
-		_u.SetPhoneCountryCode(*v)
-	}
-	return _u
-}
-
-// SetPhoneNumber sets the "phone_number" field.
-func (_u *UserUpdate) SetPhoneNumber(v string) *UserUpdate {
-	_u.mutation.SetPhoneNumber(v)
-	return _u
-}
-
-// SetNillablePhoneNumber sets the "phone_number" field if the given value is not nil.
-func (_u *UserUpdate) SetNillablePhoneNumber(v *string) *UserUpdate {
-	if v != nil {
-		_u.SetPhoneNumber(*v)
-	}
-	return _u
-}
-
-// SetPasswordHash sets the "password_hash" field.
-func (_u *UserUpdate) SetPasswordHash(v string) *UserUpdate {
-	_u.mutation.SetPasswordHash(v)
-	return _u
-}
-
-// SetNillablePasswordHash sets the "password_hash" field if the given value is not nil.
-func (_u *UserUpdate) SetNillablePasswordHash(v *string) *UserUpdate {
-	if v != nil {
-		_u.SetPasswordHash(*v)
-	}
-	return _u
-}
-
-// SetEmailVerifiedAt sets the "email_verified_at" field.
-func (_u *UserUpdate) SetEmailVerifiedAt(v time.Time) *UserUpdate {
-	_u.mutation.SetEmailVerifiedAt(v)
-	return _u
-}
-
-// SetNillableEmailVerifiedAt sets the "email_verified_at" field if the given value is not nil.
-func (_u *UserUpdate) SetNillableEmailVerifiedAt(v *time.Time) *UserUpdate {
-	if v != nil {
-		_u.SetEmailVerifiedAt(*v)
-	}
-	return _u
-}
-
-// ClearEmailVerifiedAt clears the value of the "email_verified_at" field.
-func (_u *UserUpdate) ClearEmailVerifiedAt() *UserUpdate {
-	_u.mutation.ClearEmailVerifiedAt()
-	return _u
-}
-
 // AddProductIDs adds the "products" edge to the Product entity by IDs.
 func (_u *UserUpdate) AddProductIDs(ids ...uuid.UUID) *UserUpdate {
 	_u.mutation.AddProductIDs(ids...)
@@ -229,21 +153,6 @@ func (_u *UserUpdate) check() error {
 			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Email(); ok {
-		if err := user.EmailValidator(v); err != nil {
-			return &ValidationError{Name: "email", err: fmt.Errorf(`ent: validator failed for field "User.email": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.PhoneCountryCode(); ok {
-		if err := user.PhoneCountryCodeValidator(v); err != nil {
-			return &ValidationError{Name: "phone_country_code", err: fmt.Errorf(`ent: validator failed for field "User.phone_country_code": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.PhoneNumber(); ok {
-		if err := user.PhoneNumberValidator(v); err != nil {
-			return &ValidationError{Name: "phone_number", err: fmt.Errorf(`ent: validator failed for field "User.phone_number": %w`, err)}
-		}
-	}
 	return nil
 }
 
@@ -270,24 +179,6 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.FullName(); ok {
 		_spec.SetField(user.FieldFullName, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.Email(); ok {
-		_spec.SetField(user.FieldEmail, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.PhoneCountryCode(); ok {
-		_spec.SetField(user.FieldPhoneCountryCode, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.PhoneNumber(); ok {
-		_spec.SetField(user.FieldPhoneNumber, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.PasswordHash(); ok {
-		_spec.SetField(user.FieldPasswordHash, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.EmailVerifiedAt(); ok {
-		_spec.SetField(user.FieldEmailVerifiedAt, field.TypeTime, value)
-	}
-	if _u.mutation.EmailVerifiedAtCleared() {
-		_spec.ClearField(user.FieldEmailVerifiedAt, field.TypeTime)
 	}
 	if _u.mutation.ProductsCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -402,82 +293,6 @@ func (_u *UserUpdateOne) SetNillableFullName(v *string) *UserUpdateOne {
 	return _u
 }
 
-// SetEmail sets the "email" field.
-func (_u *UserUpdateOne) SetEmail(v string) *UserUpdateOne {
-	_u.mutation.SetEmail(v)
-	return _u
-}
-
-// SetNillableEmail sets the "email" field if the given value is not nil.
-func (_u *UserUpdateOne) SetNillableEmail(v *string) *UserUpdateOne {
-	if v != nil {
-		_u.SetEmail(*v)
-	}
-	return _u
-}
-
-// SetPhoneCountryCode sets the "phone_country_code" field.
-func (_u *UserUpdateOne) SetPhoneCountryCode(v string) *UserUpdateOne {
-	_u.mutation.SetPhoneCountryCode(v)
-	return _u
-}
-
-// SetNillablePhoneCountryCode sets the "phone_country_code" field if the given value is not nil.
-func (_u *UserUpdateOne) SetNillablePhoneCountryCode(v *string) *UserUpdateOne {
-	if v != nil {
-		_u.SetPhoneCountryCode(*v)
-	}
-	return _u
-}
-
-// SetPhoneNumber sets the "phone_number" field.
-func (_u *UserUpdateOne) SetPhoneNumber(v string) *UserUpdateOne {
-	_u.mutation.SetPhoneNumber(v)
-	return _u
-}
-
-// SetNillablePhoneNumber sets the "phone_number" field if the given value is not nil.
-func (_u *UserUpdateOne) SetNillablePhoneNumber(v *string) *UserUpdateOne {
-	if v != nil {
-		_u.SetPhoneNumber(*v)
-	}
-	return _u
-}
-
-// SetPasswordHash sets the "password_hash" field.
-func (_u *UserUpdateOne) SetPasswordHash(v string) *UserUpdateOne {
-	_u.mutation.SetPasswordHash(v)
-	return _u
-}
-
-// SetNillablePasswordHash sets the "password_hash" field if the given value is not nil.
-func (_u *UserUpdateOne) SetNillablePasswordHash(v *string) *UserUpdateOne {
-	if v != nil {
-		_u.SetPasswordHash(*v)
-	}
-	return _u
-}
-
-// SetEmailVerifiedAt sets the "email_verified_at" field.
-func (_u *UserUpdateOne) SetEmailVerifiedAt(v time.Time) *UserUpdateOne {
-	_u.mutation.SetEmailVerifiedAt(v)
-	return _u
-}
-
-// SetNillableEmailVerifiedAt sets the "email_verified_at" field if the given value is not nil.
-func (_u *UserUpdateOne) SetNillableEmailVerifiedAt(v *time.Time) *UserUpdateOne {
-	if v != nil {
-		_u.SetEmailVerifiedAt(*v)
-	}
-	return _u
-}
-
-// ClearEmailVerifiedAt clears the value of the "email_verified_at" field.
-func (_u *UserUpdateOne) ClearEmailVerifiedAt() *UserUpdateOne {
-	_u.mutation.ClearEmailVerifiedAt()
-	return _u
-}
-
 // AddProductIDs adds the "products" edge to the Product entity by IDs.
 func (_u *UserUpdateOne) AddProductIDs(ids ...uuid.UUID) *UserUpdateOne {
 	_u.mutation.AddProductIDs(ids...)
@@ -566,21 +381,6 @@ func (_u *UserUpdateOne) check() error {
 			return &ValidationError{Name: "full_name", err: fmt.Errorf(`ent: validator failed for field "User.full_name": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Email(); ok {
-		if err := user.EmailValidator(v); err != nil {
-			return &ValidationError{Name: "email", err: fmt.Errorf(`ent: validator failed for field "User.email": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.PhoneCountryCode(); ok {
-		if err := user.PhoneCountryCodeValidator(v); err != nil {
-			return &ValidationError{Name: "phone_country_code", err: fmt.Errorf(`ent: validator failed for field "User.phone_country_code": %w`, err)}
-		}
-	}
-	if v, ok := _u.mutation.PhoneNumber(); ok {
-		if err := user.PhoneNumberValidator(v); err != nil {
-			return &ValidationError{Name: "phone_number", err: fmt.Errorf(`ent: validator failed for field "User.phone_number": %w`, err)}
-		}
-	}
 	return nil
 }
 
@@ -624,24 +424,6 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.FullName(); ok {
 		_spec.SetField(user.FieldFullName, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.Email(); ok {
-		_spec.SetField(user.FieldEmail, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.PhoneCountryCode(); ok {
-		_spec.SetField(user.FieldPhoneCountryCode, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.PhoneNumber(); ok {
-		_spec.SetField(user.FieldPhoneNumber, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.PasswordHash(); ok {
-		_spec.SetField(user.FieldPasswordHash, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.EmailVerifiedAt(); ok {
-		_spec.SetField(user.FieldEmailVerifiedAt, field.TypeTime, value)
-	}
-	if _u.mutation.EmailVerifiedAtCleared() {
-		_spec.ClearField(user.FieldEmailVerifiedAt, field.TypeTime)
 	}
 	if _u.mutation.ProductsCleared() {
 		edge := &sqlgraph.EdgeSpec{

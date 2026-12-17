@@ -13,7 +13,6 @@ env "local" {
     // These objects are authored by hand in migrations/ because ent cannot
     // express functional index parts or database triggers.
     exclude = [
-      "users.users_email_unique_idx",
       "products.products_province_name_idx",
       "products.products_city_name_idx",
       "products.products_district_name_idx",

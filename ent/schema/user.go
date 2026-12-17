@@ -34,21 +34,6 @@ func (User) Fields() []ent.Field {
 		field.String("full_name").
 			MaxLen(100).
 			SchemaType(map[string]string{dialect.Postgres: "varchar(100)"}),
-		field.String("email").
-			MaxLen(255).
-			SchemaType(map[string]string{dialect.Postgres: "varchar(255)"}),
-		field.String("phone_country_code").
-			MaxLen(3).
-			SchemaType(map[string]string{dialect.Postgres: "varchar(3)"}),
-		field.String("phone_number").
-			MaxLen(20).
-			SchemaType(map[string]string{dialect.Postgres: "varchar(20)"}),
-		field.String("password_hash").
-			SchemaType(map[string]string{dialect.Postgres: "text"}).
-			Sensitive(),
-		field.Time("email_verified_at").
-			Optional().
-			Nillable(),
 	}
 }
 
@@ -61,15 +46,8 @@ func (User) Edges() []ent.Edge {
 }
 
 // Indexes of the User.
-//
-// The case-insensitive unique email index is created in the manual migration
-// because ent cannot express the lower(email) expression index.
 func (User) Indexes() []ent.Index {
 	return []ent.Index{
-		index.Fields("phone_number").
-			Unique().
-			Annotations(entsql.IndexWhere("deleted_at IS NULL")).
-			StorageKey("users_phone_number_unique_idx"),
 		index.Fields("deleted_at").
 			StorageKey("users_deleted_at_idx"),
 	}

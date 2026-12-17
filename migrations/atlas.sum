@@ -1,5 +1,6 @@
-h1:fGilJf5udQ/nxeBv3vfiEsD3AW9dGBYrFJGtNlZtLew=
+h1:YJmDngQT/CaHbB2uiRD0/SZxXP8fEnw05kG6VOK7Khw=
 20261210101132_init.sql h1:/73FDbDbIyC0Qxs4RKDFv41D+T89pHPMOYy+xlaHN6o=
 20261210101147_add_functional_indexes_and_triggers.sql h1:OocXU2ZK6+GRgzjFgDFjmNQ8VfvXayHhnnd4ZQ3GSCE=
 20261210101327_seed_reference_data.sql h1:QueJ+ampXlNW35hjgviuouCTJ0Ca5AGPlxr0o7PBBSg=
 20261213094722_users_add_phone_country_code.sql h1:XaJXp2sBikgpwKHNNJHZj3mZoIWv8svyq4J7xqSA06Y=
+20261217032323_drop_user_auth_fields.sql h1:RCyNlm3tUOBgay+smVLceM0+CppLguucH++7REUw1sE=

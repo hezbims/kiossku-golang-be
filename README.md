@@ -115,7 +115,7 @@ concerns by file name.
 
 | Table | Notes |
 |---|---|
-| `users` | UUID v7 PK, soft delete, partial unique phone, case-insensitive unique email (normalize emails to lowercase in the service) |
+| `users` | UUID v7 PK, soft delete, profile data (`full_name`); auth identity is managed by Supabase Auth |
 | `property_types` | `code` PK, seeded |
 | `facilities` | `code` PK, seeded |
 | `products` | UUID v7 PK, JSONB region payloads, enum/check constraints |
@@ -156,7 +156,6 @@ concerns by file name.
 
 `migrations/*_add_functional_indexes_and_triggers.sql` contains objects ent cannot express:
 
-- `users_email_unique_idx` on `lower(email)` where `deleted_at IS NULL`
 - `(province->>'name')`, city, district, and village expression indexes
 - `set_updated_at()` and the `updated_at` triggers for `users`, `property_types`,
   `facilities`, and `products`
