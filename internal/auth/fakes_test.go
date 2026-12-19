@@ -17,6 +17,7 @@ type fakeRepository struct {
 	emailExists   bool
 	phoneExists   bool
 	markerUsers   map[string]fakeMarkerUser
+	markerMisses  int
 	findMarkerErr error
 }
 
@@ -42,6 +43,10 @@ func (r *fakeRepository) FindUserByMarker(_ context.Context, email, marker strin
 	defer r.mu.Unlock()
 	if r.findMarkerErr != nil {
 		return uuid.Nil, false, false, r.findMarkerErr
+	}
+	if r.markerMisses > 0 {
+		r.markerMisses--
+		return uuid.Nil, false, false, nil
 	}
 	user, ok := r.markerUsers[email+":"+marker]
 	if !ok {

@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 
-	"github.com/hezbims/kiossku-golang-be/internal/platform/idempotency"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/supabase"
 )
 
@@ -22,20 +20,43 @@ func validRegisterRequest() RegisterRequest {
 	}
 }
 
-func TestRegisterSuccessAndIdempotentRetry(t *testing.T) {
+func validRegisterInput() RegisterInput {
+	return RegisterInput{
+		Email:     "budi@example.com",
+		FullName:  "Budi Santoso",
+		Password:  "secret123",
+		PhoneE164: "+6281234567890",
+	}
+}
+
+func TestCheckUniquenessReportsConflicts(t *testing.T) {
 	repo := newFakeRepository()
-	idem := newFakeIdempotencyStore()
+	repo.emailExists = true
+	repo.phoneExists = true
+	svc := NewService(repo, &fakeProvider{})
+
+	items, err := svc.CheckUniqueness(context.Background(), validRegisterInput())
+	if err != nil {
+		t.Fatalf("check uniqueness failed: %v", err)
+	}
+	if len(items) != 2 || items[0] != CodeEmailAlreadyUsed || items[1] != CodePhoneNumberAlreadyUsed {
+		t.Fatalf("unexpected codes: %#v", items)
+	}
+}
+
+func TestSignUpSuccess(t *testing.T) {
+	repo := newFakeRepository()
 	userID := uuid.Must(uuid.NewV7())
 	provider := &fakeProvider{result: supabase.SignUpResult{
 		UserID:                    userID.String(),
 		EmailVerificationRequired: true,
 	}}
-	svc := NewService(repo, idem, provider)
-	key := uuid.New()
+	svc := NewService(repo, provider)
+	attemptID := uuid.Must(uuid.NewV7())
 
-	result, err := svc.Register(context.Background(), key, validRegisterRequest())
+	result, err := svc.SignUp(context.Background(), validRegisterInput(), attemptID)
 	if err != nil {
-		t.Fatalf("register failed: %v", err)
+		t.Fatalf("signup failed: %v", err)
 	}
 	if result.UserID != userID.String() || !result.EmailVerificationRequired {
 		t.Fatalf("unexpected result: %#v", result)
@@ -46,130 +67,135 @@ func TestRegisterSuccessAndIdempotentRetry(t *testing.T) {
 	if provider.lastInput.PhoneE164 != "+6281234567890" {
 		t.Fatalf("unexpected phone passed to supabase: %q", provider.lastInput.PhoneE164)
 	}
-	if idem.records[key].Status != idempotency.StatusSucceeded {
-		t.Fatalf("expected succeeded record, got %#v", idem.records[key])
-	}
-
-	retryResult, err := svc.Register(context.Background(), key, validRegisterRequest())
-	if err != nil {
-		t.Fatalf("idempotent retry failed: %v", err)
-	}
-	if retryResult.UserID != userID.String() {
-		t.Fatalf("unexpected retry result: %#v", retryResult)
-	}
-	if provider.calls != 1 {
-		t.Fatalf("expected no second signup call, got %d", provider.calls)
+	if provider.lastInput.AttemptID != attemptID.String() {
+		t.Fatalf("unexpected attempt id: %q", provider.lastInput.AttemptID)
 	}
 }
 
-func TestRegisterIdempotencyKeyConflict(t *testing.T) {
-	repo := newFakeRepository()
-	idem := newFakeIdempotencyStore()
-	provider := &fakeProvider{result: supabase.SignUpResult{
-		UserID:                    uuid.Must(uuid.NewV7()).String(),
-		EmailVerificationRequired: true,
-	}}
-	svc := NewService(repo, idem, provider)
-	key := uuid.New()
-
-	if _, err := svc.Register(context.Background(), key, validRegisterRequest()); err != nil {
-		t.Fatalf("register failed: %v", err)
+func TestSignUpMapsProviderErrors(t *testing.T) {
+	userID := uuid.Must(uuid.NewV7()).String()
+	tests := []struct {
+		name        string
+		providerErr error
+		wantCode    ErrorCode
+		wantErr     error
+	}{
+		{
+			name:        "obfuscated duplicate email",
+			providerErr: supabase.ErrEmailAlreadyUsed,
+			wantCode:    CodeEmailAlreadyUsed,
+		},
+		{
+			name: "api duplicate email",
+			providerErr: &supabase.APIError{
+				StatusCode: 422,
+				ErrorCode:  "user_already_exists",
+				Message:    "User already exists",
+			},
+			wantCode: CodeEmailAlreadyUsed,
+		},
+		{
+			name: "api invalid email",
+			providerErr: &supabase.APIError{
+				StatusCode: 400,
+				ErrorCode:  "email_address_invalid",
+				Message:    "Invalid email",
+			},
+			wantCode: CodeEmailInvalid,
+		},
+		{
+			name: "provider rate limited",
+			providerErr: &supabase.APIError{
+				StatusCode: 429,
+				Message:    "Too many requests",
+			},
+			wantErr: ErrRateLimited,
+		},
+		{
+			name:        "network error is ambiguous",
+			providerErr: errors.New("timeout"),
+			wantErr:     ErrRegistrationPending,
+		},
+		{
+			name: "server error is ambiguous",
+			providerErr: &supabase.APIError{
+				StatusCode: 502,
+				Message:    "Bad gateway",
+			},
+			wantErr: ErrRegistrationPending,
+		},
+		{
+			name:        "unparseable user id is ambiguous",
+			providerErr: nil,
+			wantErr:     ErrRegistrationPending,
+		},
 	}
 
-	req := validRegisterRequest()
-	req.FullName = "Different Name"
-	_, err := svc.Register(context.Background(), key, req)
-	var authErr *Error
-	if !errors.As(err, &authErr) || authErr.Status != 409 || authErr.Errors[0].Type != CodeIdempotencyKeyConflict {
-		t.Fatalf("expected conflict error, got %#v", err)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := newFakeRepository()
+			provider := &fakeProvider{
+				err: tc.providerErr,
+				result: supabase.SignUpResult{
+					UserID: userID,
+				},
+			}
+			if tc.name == "unparseable user id is ambiguous" {
+				provider.result.UserID = "not-a-uuid"
+			}
+			svc := NewService(repo, provider)
+
+			_, err := svc.SignUp(context.Background(), validRegisterInput(), uuid.New())
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("expected %v, got %v", tc.wantErr, err)
+				}
+				return
+			}
+			var validationErr *ValidationError
+			if !errors.As(err, &validationErr) {
+				t.Fatalf("expected validation error, got %v", err)
+			}
+			if len(validationErr.Codes) == 0 || validationErr.Codes[0] != tc.wantCode {
+				t.Fatalf("expected code %s, got %#v", tc.wantCode, validationErr.Codes)
+			}
+		})
 	}
 }
 
-func TestRegisterValidationFailureDoesNotCallProvider(t *testing.T) {
+func TestReconcileFindsAttemptUser(t *testing.T) {
 	repo := newFakeRepository()
-	idem := newFakeIdempotencyStore()
-	provider := &fakeProvider{}
-	svc := NewService(repo, idem, provider)
-	req := validRegisterRequest()
-	req.Email = "invalid"
-
-	_, err := svc.Register(context.Background(), uuid.New(), req)
-	var authErr *Error
-	if !errors.As(err, &authErr) || authErr.Status != 422 || authErr.Errors[0].Type != CodeEmailInvalid {
-		t.Fatalf("expected email validation error, got %#v", err)
-	}
-	if provider.calls != 0 {
-		t.Fatalf("provider should not be called, got %d calls", provider.calls)
-	}
-}
-
-func TestRegisterAmbiguousErrorReconcilesExistingUser(t *testing.T) {
-	repo := newFakeRepository()
-	idem := newFakeIdempotencyStore()
 	userID := uuid.Must(uuid.NewV7())
-	provider := &fakeProvider{err: errors.New("timeout")}
-	svc := NewService(repo, idem, provider)
-	key := uuid.New()
-
-	if _, err := svc.Register(context.Background(), key, validRegisterRequest()); err == nil {
-		t.Fatal("expected pending error")
-	}
-	record := idem.records[key]
-	repo.markerUsers["budi@example.com:"+record.ID.String()] = fakeMarkerUser{
+	attemptID := uuid.Must(uuid.NewV7())
+	repo.markerUsers["budi@example.com:"+attemptID.String()] = fakeMarkerUser{
 		userID:         userID,
 		emailConfirmed: false,
 	}
+	svc := NewService(repo, &fakeProvider{})
 
-	result, err := svc.Register(context.Background(), key, validRegisterRequest())
+	result, found, err := svc.Reconcile(context.Background(), "budi@example.com", attemptID)
 	if err != nil {
-		t.Fatalf("reconciliation retry failed: %v", err)
+		t.Fatalf("reconcile failed: %v", err)
+	}
+	if !found {
+		t.Fatal("expected user to be found")
 	}
 	if result.UserID != userID.String() || !result.EmailVerificationRequired {
-		t.Fatalf("unexpected reconciled result: %#v", result)
-	}
-	if provider.calls != 1 {
-		t.Fatalf("expected no retry signup when user already exists, got %d", provider.calls)
+		t.Fatalf("unexpected result: %#v", result)
 	}
 }
 
-func TestRegisterMapsSupabaseDuplicateEmail(t *testing.T) {
-	repo := newFakeRepository()
-	idem := newFakeIdempotencyStore()
-	provider := &fakeProvider{err: &supabase.APIError{
-		StatusCode: 422,
-		ErrorCode:  "user_already_exists",
-		Message:    "User already exists",
-	}}
-	svc := NewService(repo, idem, provider)
+func TestReconcileReturnsNotFound(t *testing.T) {
+	svc := NewService(newFakeRepository(), &fakeProvider{})
 
-	_, err := svc.Register(context.Background(), uuid.New(), validRegisterRequest())
-	var authErr *Error
-	if !errors.As(err, &authErr) || authErr.Status != 422 || authErr.Errors[0].Type != CodeEmailAlreadyUsed {
-		t.Fatalf("expected EMAIL_ALREADY_USED, got %#v", err)
+	_, found, err := svc.Reconcile(context.Background(), "budi@example.com", uuid.New())
+	if err != nil {
+		t.Fatalf("reconcile failed: %v", err)
 	}
-}
-
-func TestStalePendingRecordRetriesSignup(t *testing.T) {
-	repo := newFakeRepository()
-	idem := newFakeIdempotencyStore()
-	provider := &fakeProvider{result: supabase.SignUpResult{
-		UserID:                    uuid.Must(uuid.NewV7()).String(),
-		EmailVerificationRequired: true,
-	}}
-	svc := NewService(repo, idem, provider)
-	svc.pendingGrace = time.Second
-	key := uuid.New()
-	normalized, _ := validateRegister(validRegisterRequest())
-	now := time.Now()
-	if _, _, err := idem.Reserve(context.Background(), idempotencyScopeRegister, idempotencySubjectAnonymous, key, hashRegister(normalized), now, now.Add(time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	idem.records[key].UpdatedAt = time.Now().Add(-time.Minute)
-
-	if _, err := svc.Register(context.Background(), key, validRegisterRequest()); err != nil {
-		t.Fatalf("stale pending retry failed: %v", err)
-	}
-	if provider.calls != 1 {
-		t.Fatalf("expected retry call, got %d", provider.calls)
+	if found {
+		t.Fatal("expected no user")
 	}
 }

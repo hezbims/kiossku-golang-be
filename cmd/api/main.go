@@ -42,7 +42,7 @@ func main() {
 	authClient := supabase.NewAuthClient(cfg.SupabaseURL, cfg.SupabasePublishableKey, nil)
 	repo := auth.NewRepository(db.Client, db.SQL)
 	idempotencyRepo := idempotency.NewRepository(db.Client)
-	service := auth.NewService(repo, idempotencyRepo, authClient)
+	service := auth.NewService(repo, authClient)
 
 	cleanupCtx, cleanupCancel := context.WithCancel(context.Background())
 	defer cleanupCancel()
@@ -64,6 +64,7 @@ func main() {
 	}()
 	handler := auth.NewHandler(
 		service,
+		idempotencyRepo,
 		middleware.NewLimiter(cfg.RegisterIPRateLimitPerMinute, time.Minute),
 		middleware.NewLimiter(cfg.RegisterIdentifierRateLimitPerMinute, time.Minute),
 	)

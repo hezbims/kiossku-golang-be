@@ -1,6 +1,10 @@
 package response
 
-import "github.com/gin-gonic/gin"
+import (
+	"encoding/json"
+
+	"github.com/gin-gonic/gin"
+)
 
 // ErrorItem is a single field/domain validation error in the API contract.
 type ErrorItem struct {
@@ -25,4 +29,17 @@ func WriteSuccess(c *gin.Context, status int, data any, message string) {
 // WriteErrors writes the standard validation/domain error envelope.
 func WriteErrors(c *gin.Context, status int, errors []ErrorItem) {
 	c.JSON(status, errorResponse{Errors: errors})
+}
+
+// MarshalSuccess encodes the standard success envelope.
+func MarshalSuccess(data any, message string) ([]byte, error) {
+	return json.Marshal(successResponse{Data: data, Message: message})
+}
+
+// MarshalErrors encodes the standard error envelope.
+func MarshalErrors(items []ErrorItem) ([]byte, error) {
+	if items == nil {
+		items = []ErrorItem{}
+	}
+	return json.Marshal(errorResponse{Errors: items})
 }

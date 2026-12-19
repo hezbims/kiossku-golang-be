@@ -34,21 +34,23 @@ Stack: **Gin** + **ent** + **Atlas** (versioned migrations).
 ├── migrations/                  # Atlas versioned migrations + atlas.sum
 ├── internal/
 │   ├── auth/                    # Feature: guest, login, register, refresh, logout, profile
-│   │   ├── handler.go           # HTTP boundary
-│   │   ├── service.go           # Business rules / use cases
+│   │   ├── handler.go           # HTTP boundary and request orchestration
+│   │   ├── service.go           # Business rules / domain operations
 │   │   ├── repository.go        # Persistence
 │   │   ├── dto.go               # Request/response contracts + mapping
 │   │   ├── routes.go            # Route registration for this feature
-│   │   └── errors.go            # Feature-specific typed errors
+│   │   ├── errors.go            # Typed ErrorCode enum and domain errors
+│   │   └── translator.go        # ErrorCode → HTTP status + user-facing message
 │   ├── product/                 # Feature: list, detail, create listing, image handling
 │   │   └── ...                  # Same file layout as auth
 │   └── platform/                # Shared infrastructure — no business logic
 │       ├── config/              # Env/config loading
 │       ├── database/            # ent client, soft-delete registration, transactions
 │       ├── httpserver/          # Gin engine, base router, graceful shutdown
+│       ├── idempotency/         # Generic Store contract + ent persistence for boundary request deduplication
 │       ├── middleware/          # Auth, request ID, logging, recovery, rate limiting
 │       ├── requestctx/          # Neutral context keys (user ID, role) shared across features
-│       ├── response/            # JSON envelope + error → HTTP mapping
+│       ├── response/            # JSON success/error envelope writing and marshaling
 │       ├── security/            # JWT issuing/verification, password hashing
 │       ├── storage/             # Product image upload (local disk or object storage)
 │       └── mailer/              # Verification email delivery
@@ -62,18 +64,21 @@ Each feature package (`auth`, `product`) is organized by **layer as files**, not
 sub-packages. A single feature package keeps a change local while still separating
 concerns by file name.
 
-### `handler.go` — HTTP boundary
+### `handler.go` — HTTP boundary and request orchestration
 
-- Binds and validates the request (`dto.go`, Gin binding), calls the service, writes the response.
-- No business rules, no `ent`, no direct database access.
-- Owns HTTP concerns only: status codes, headers, multipart parsing.
+- Owns HTTP concerns: status codes, headers, body decoding, multipart parsing, rate limiting, and writing responses.
+- Owns boundary orchestration that spans multiple steps: the idempotency lifecycle (`Find`, `Reserve`, replaying stored responses, `MarkSucceeded`, `MarkFailed`), request hashing, grace periods, and deciding when to retry or reconcile.
+- Calls domain operations on the service and asks `translator.go` to map domain error codes to HTTP statuses and messages before writing the response with `platform/response`.
+- May depend on boundary infrastructure ports (for example `idempotency.Store` and limiters) wired in `main.go`; must not implement pure business rules or access `ent` directly for feature persistence.
 
-### `service.go` — business rules
+### `service.go` — business rules and domain orchestration
 
-- Implements use cases, authorization rules, and orchestration.
-- Depends on repository interfaces and `platform` services (security, storage, mailer).
-- Must not import `gin` or `ent`.
-- Knows nothing about HTTP; errors are typed (see `errors.go`), not status codes.
+- Implements use cases, authorization rules, and domain orchestration.
+- Exposes small domain operations when a boundary workflow needs to coordinate them (for example `CheckUniqueness`, `SignUp`, `Reconcile`).
+- Depends on repository interfaces and domain/provider ports (security, storage, mailer, Supabase Auth).
+- Must not import `gin`, `ent`, `net/http`, `platform/idempotency`, or `platform/response`.
+- Must not know about HTTP status codes, response envelopes, headers, or `Idempotency-Key`.
+- Errors are typed domain errors (see `errors.go`), never `int` HTTP statuses.
 
 ### `repository.go` — persistence
 
@@ -94,14 +99,23 @@ concerns by file name.
 - Registers the feature's routes and middleware on a `*gin.RouterGroup`.
 - `cmd/api/main.go` stays a thin composition root that calls each feature's `RegisterRoutes`.
 
-### `errors.go` — typed errors
+### `errors.go` — typed errors and ErrorCode enum
 
-- Feature-specific sentinel/typed errors (not found, conflict, invalid credentials, etc.).
-- Mapped to HTTP responses centrally in `platform/response`.
+- Defines the typed `ErrorCode` string enum (the stable API error `type` values) and feature-specific sentinel/typed errors (validation codes, pending/rate-limited outcomes, etc.).
+- Domain errors carry codes only: no HTTP status, no user-facing messages, no response envelope.
+- Use typed string constants, not `iota` integers, so codes stay stable in JSON contracts and logs.
+
+### `translator.go` — presentation translation
+
+- The only place that maps `ErrorCode` values to HTTP status codes and user-facing messages.
+- Converts domain errors (`ValidationError`, `ErrRateLimited`, `ErrRegistrationPending`) into HTTP error items for `platform/response`.
+- Unknown codes fall back to `INTERNAL_ERROR`/500 without leaking internal details.
+- Contains no `gin`, `ent`, or business rules; the handler remains responsible for writing and persisting the translated response.
 
 ### `platform/*` — shared infrastructure
 
 - No business logic, reusable by any feature.
+- `platform/idempotency` owns the generic `Store` contract and its ent-backed `Repository` for boundary-level request deduplication; feature services must not depend on it.
 - `platform/requestctx` exists so features can read request-scoped values (user ID) without
   importing another feature's package.
 
@@ -110,6 +124,39 @@ concerns by file name.
 - Loads config, opens the database/ent client, builds the router, wires repositories → services →
   handlers, starts the server, and shuts it down gracefully.
 - Manual dependency injection only; no DI framework.
+
+## Transport vs Domain Boundary Rules
+
+Keep HTTP and idempotency concerns out of the domain layer:
+
+- Transport concerns belong in `handler.go` and `translator.go`: HTTP status codes, headers (`Idempotency-Key`), request hashing, rate limiting, response envelope rendering, and translating domain codes to HTTP statuses/messages.
+- Domain code returns typed `ErrorCode` values only. User-facing error messages and status codes live exclusively in `translator.go`, not in `service.go`, `validation.go`, or `errors.go`.
+- Idempotency belongs in the handler, using the generic `idempotency.Store` port wired in `main.go`. The handler owns the full lifecycle: `Find`, `Reserve`, request-hash conflict checks, replaying stored responses, `MarkSucceeded`/`MarkFailed`, TTLs/grace periods, and retry/reconciliation decisions.
+- Idempotency records store the rendered HTTP response (status code and JSON body). That representation is boundary-specific and must not be produced by the service.
+- The service exposes domain operations and returns domain results or typed errors. When an external operation has an ambiguous outcome (timeout or 5xx), the service can return a domain error such as `ErrRegistrationPending` or expose a granular `Reconcile` operation; the handler decides when to call it and how to persist the outcome.
+- Do not pass idempotency keys or idempotency records into service methods. If the provider needs a correlation marker, pass it as an opaque attempt ID that the domain treats as data, not as an orchestration concept.
+- Service tests must not use idempotency fakes or assert HTTP status codes. Idempotency and HTTP behavior belong in handler tests.
+
+Examples:
+
+```go
+// Wrong: HTTP status and idempotency key leaked into the domain service.
+Register(ctx context.Context, key uuid.UUID, req RegisterRequest) (RegisterResult, error)
+
+// Right: granular domain operations; the handler orchestrates them.
+CheckUniqueness(ctx context.Context, input RegisterInput) ([]ErrorCode, error)
+SignUp(ctx context.Context, input RegisterInput, attemptID uuid.UUID) (RegisterResult, error)
+Reconcile(ctx context.Context, email string, attemptID uuid.UUID) (RegisterResult, bool, error)
+```
+
+Review red flags:
+
+- `service.go` references `http.Status*`, `*gin.Context`, `Idempotency-Key`, `idempotency.Record`, JSON response bodies, or `json.RawMessage`.
+- `service.go` imports `platform/idempotency` or `platform/response`.
+- `service.go`, `validation.go`, or `errors.go` contains user-facing message strings or an HTTP status mapped to a domain code.
+- A new `ErrorCode` has no entry in `translator.go` (covered by the translator completeness test).
+- A service test needs an idempotency fake or checks an HTTP status code.
+- `handler.go` contains pure business rules or touches `ent` directly.
 
 ## Data Model
 
@@ -186,12 +233,14 @@ Keep the seed values in both places in sync.
 ```
 cmd/api
   └── internal/<feature>
-        ├── handler   → service
-        ├── service   → repository, platform/*
+        ├── handler   → service, boundary infrastructure (idempotency store, limiter, response)
+        ├── service   → repository interfaces, provider/domain ports
         └── repository → ent, platform/database
 ```
 
 - Dependencies point **inward**: handler → service → repository → database.
+- The handler may depend on boundary infrastructure ports (for example `idempotency.Store` and rate limiters) whose implementations are wired in `main.go`; it must not access `ent` directly for feature persistence.
+- The service must not import `gin`, `ent`, `net/http`, `platform/idempotency`, or `platform/response`.
 - A feature must **not import another feature**. If cross-feature access is needed, define a small
   interface in the consumer and wire the implementation in `main.go`.
 - Shared request-scoped values live in `platform/requestctx`, not in `auth`.
@@ -206,6 +255,8 @@ prefix configurable so local, staging, and production base URLs can differ.
 ## Registration API
 
 `POST /api/auth/register` validates registration data and signs the user up through Supabase Auth. The request requires an `Idempotency-Key` UUID v4 header and accepts `email`, `full_name`, `password`, `phone_country_code`, and `phone_number`.
+
+Idempotency handling for registration lives in `handler.go`; the service exposes domain operations and must remain unaware of HTTP and idempotency records.
 
 Configuration is documented in `.env.example`. In particular, the server needs `SUPABASE__PUBLISHABLE_KEY` (or `SUPABASE__ANON_KEY`) for signup and `DATABASE_URL` for profile/attempt storage and `auth.users` lookups.
 

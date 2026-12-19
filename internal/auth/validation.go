@@ -14,40 +14,40 @@ var (
 	digitsPattern      = regexp.MustCompile(`^[0-9]+$`)
 )
 
-func validateRegister(req RegisterRequest) (normalizedRegister, []ErrorItem) {
-	var out normalizedRegister
-	var items []ErrorItem
+func validateRegister(req RegisterRequest) (RegisterInput, []ErrorCode) {
+	var out RegisterInput
+	var codes []ErrorCode
 
 	fullName := strings.TrimSpace(req.FullName)
 	switch {
 	case fullName == "":
-		items = append(items, newItem(CodeFullNameEmpty, "Full name is required"))
+		codes = append(codes, CodeFullNameEmpty)
 	case utf8.RuneCountInString(fullName) > 100:
-		items = append(items, newItem(CodeFullNameInvalid, "Full name must be at most 100 characters"))
+		codes = append(codes, CodeFullNameInvalid)
 	}
 	out.FullName = fullName
 
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	if email == "" || len(email) > 255 || !emailPattern.MatchString(email) {
-		items = append(items, newItem(CodeEmailInvalid, "Email is invalid"))
+		codes = append(codes, CodeEmailInvalid)
 	}
 	out.Email = email
 
 	countryCode := strings.TrimSpace(req.PhoneCountryCode)
 	countryCodeValid := countryCodePattern.MatchString(countryCode)
 	if !countryCodeValid {
-		items = append(items, newItem(CodePhoneCountryCodeInvalid, "Phone country code is invalid"))
+		codes = append(codes, CodePhoneCountryCodeInvalid)
 	}
 
 	phoneInput := strings.TrimSpace(req.PhoneNumber)
 	phoneDigits, phoneValid := normalizePhoneNumber(phoneInput)
 	if !phoneValid {
-		items = append(items, newItem(CodePhoneNumberInvalid, "Phone number is invalid"))
+		codes = append(codes, CodePhoneNumberInvalid)
 	}
 	if countryCodeValid && phoneValid {
 		combined := countryCode + phoneDigits
 		if len(combined) > 15 {
-			items = append(items, newItem(CodePhoneNumberInvalid, "Phone number is invalid"))
+			codes = append(codes, CodePhoneNumberInvalid)
 		} else {
 			out.PhoneE164 = "+" + combined
 		}
@@ -56,13 +56,13 @@ func validateRegister(req RegisterRequest) (normalizedRegister, []ErrorItem) {
 	passwordBytes := len([]byte(req.Password))
 	switch {
 	case passwordBytes < 6:
-		items = append(items, newItem(CodePasswordInvalid, "Password must be at least 6 characters"))
+		codes = append(codes, CodePasswordInvalid)
 	case passwordBytes > 72:
-		items = append(items, newItem(CodePasswordInvalid, "Password must be at most 72 characters"))
+		codes = append(codes, CodePasswordInvalid)
 	}
 	out.Password = req.Password
 
-	return out, items
+	return out, codes
 }
 
 func normalizePhoneNumber(value string) (string, bool) {
@@ -88,7 +88,7 @@ func normalizePhoneNumber(value string) (string, bool) {
 	return digits, true
 }
 
-func hashRegister(n normalizedRegister) string {
+func hashRegister(n RegisterInput) string {
 	sum := sha256.Sum256([]byte(
 		n.Email + "\x00" + n.FullName + "\x00" + n.PhoneE164 + "\x00" + n.Password,
 	))

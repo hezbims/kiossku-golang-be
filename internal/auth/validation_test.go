@@ -33,15 +33,15 @@ func TestValidateRegisterCollectsAllErrors(t *testing.T) {
 		PhoneNumber:      "abc",
 	})
 
-	want := map[string]bool{
+	want := map[ErrorCode]bool{
 		CodeEmailInvalid:            true,
 		CodeFullNameEmpty:           true,
 		CodePasswordInvalid:         true,
 		CodePhoneCountryCodeInvalid: true,
 		CodePhoneNumberInvalid:      true,
 	}
-	for _, item := range items {
-		delete(want, item.Type)
+	for _, code := range items {
+		delete(want, code)
 	}
 	if len(want) != 0 {
 		t.Fatalf("missing expected error codes: %#v; got %#v", want, items)

@@ -15,7 +15,8 @@ type RegisterResult struct {
 	EmailVerificationRequired bool   `json:"email_verification_required"`
 }
 
-type normalizedRegister struct {
+// RegisterInput is a validated and normalized registration payload.
+type RegisterInput struct {
 	Email     string
 	FullName  string
 	Password  string

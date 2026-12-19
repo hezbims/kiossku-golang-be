@@ -13,6 +13,8 @@ import (
 	"github.com/hezbims/kiossku-golang-be/ent/idempotencyrecord"
 )
 
+var _ Store = (*Repository)(nil)
+
 // Repository persists generic idempotency records using ent.
 type Repository struct {
 	client *ent.Client
