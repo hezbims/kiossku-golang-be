@@ -62,14 +62,14 @@ func main() {
 			}
 		}
 	}()
-	handler := auth.NewHandler(
-		service,
-		idempotencyRepo,
-		middleware.NewLimiter(cfg.RegisterIPRateLimitPerMinute, time.Minute),
-		middleware.NewLimiter(cfg.RegisterIdentifierRateLimitPerMinute, time.Minute),
-	)
+	handler := auth.NewHandler(service, idempotencyRepo)
+	limiters := httpserver.RateLimiters{
+		API:                middleware.NewLimiter(cfg.APIIPRateLimitPerMinute, time.Minute),
+		RegisterIP:         middleware.NewLimiter(cfg.RegisterIPRateLimitPerMinute, time.Minute),
+		RegisterIdentifier: middleware.NewLimiter(cfg.RegisterIdentifierRateLimitPerMinute, time.Minute),
+	}
 
-	router := httpserver.NewRouter(cfg, handler)
+	router := httpserver.NewRouter(cfg, handler, limiters)
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           router,

@@ -1,8 +1,21 @@
 package auth
 
-import "github.com/gin-gonic/gin"
+import (
+	"github.com/gin-gonic/gin"
+
+	"github.com/hezbims/kiossku-golang-be/internal/platform/middleware"
+)
 
 // RegisterRoutes registers auth feature routes on the given router group.
-func RegisterRoutes(group *gin.RouterGroup, handler *Handler) {
-	group.POST("/auth/register", handler.Register)
+func RegisterRoutes(
+	group *gin.RouterGroup,
+	handler *Handler,
+	registerIPLimiter, identifierLimiter *middleware.Limiter,
+) {
+	group.POST(
+		"/auth/register",
+		middleware.RateLimitIP(registerIPLimiter),
+		RateLimitIdentifier(identifierLimiter),
+		handler.Register,
+	)
 }

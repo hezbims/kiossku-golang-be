@@ -12,7 +12,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/hezbims/kiossku-golang-be/internal/platform/idempotency"
-	"github.com/hezbims/kiossku-golang-be/internal/platform/middleware"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/response"
 )
 
@@ -27,21 +26,17 @@ var idempotencyKeyPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4
 
 // Handler is the HTTP boundary for auth endpoints.
 type Handler struct {
-	service           *Service
-	idempotencyStore  idempotency.Store
-	ipLimiter         *middleware.Limiter
-	identifierLimiter *middleware.Limiter
-	now               func() time.Time
+	service          *Service
+	idempotencyStore idempotency.Store
+	now              func() time.Time
 }
 
 // NewHandler creates an auth HTTP handler.
-func NewHandler(service *Service, idem idempotency.Store, ipLimiter, identifierLimiter *middleware.Limiter) *Handler {
+func NewHandler(service *Service, idem idempotency.Store) *Handler {
 	return &Handler{
-		service:           service,
-		idempotencyStore:  idem,
-		ipLimiter:         ipLimiter,
-		identifierLimiter: identifierLimiter,
-		now:               time.Now,
+		service:          service,
+		idempotencyStore: idem,
+		now:              time.Now,
 	}
 }
 
@@ -62,11 +57,6 @@ func (h *Handler) Register(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
 	if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil {
 		writeTranslated(c, translateCode(CodeInvalidRequest))
-		return
-	}
-
-	if !h.allowRequest(c, req) {
-		writeTranslated(c, translateCode(CodeRateLimited))
 		return
 	}
 
@@ -222,21 +212,6 @@ func writeStoredResponse(c *gin.Context, record *idempotency.Record) {
 		return
 	}
 	c.Data(*record.ResponseStatus, "application/json; charset=utf-8", record.ResponseBody)
-}
-
-func (h *Handler) allowRequest(c *gin.Context, req RegisterRequest) bool {
-	if !h.ipLimiter.Allow("ip:" + c.ClientIP()) {
-		return false
-	}
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if email != "" && !h.identifierLimiter.Allow("email:"+email) {
-		return false
-	}
-	phone := strings.TrimSpace(req.PhoneCountryCode) + strings.TrimSpace(req.PhoneNumber)
-	if phone != "" && !h.identifierLimiter.Allow("phone:"+phone) {
-		return false
-	}
-	return true
 }
 
 func hasErrorCode(codes []ErrorCode, want ErrorCode) bool {

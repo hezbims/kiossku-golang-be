@@ -136,13 +136,29 @@ func (p *pactProvider) SignUp(context.Context, supabase.SignUpInput) (supabase.S
 func TestProviderContractRegister(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	state := &pactState{records: make(map[uuid.UUID]*idempotency.Record)}
-	service := auth.NewService(&pactRepo{}, &pactIdempotencyStore{state: state}, &pactProvider{state: state})
-	handler := auth.NewHandler(
-		service,
-		middleware.NewLimiter(1000, time.Minute),
-		middleware.NewLimiter(1000, time.Minute),
-	)
-	router := httpserver.NewRouter(config.Config{APIBasePath: "/api"}, handler)
+	idempotencyStore := &pactIdempotencyStore{state: state}
+	service := auth.NewService(&pactRepo{}, &pactProvider{state: state})
+	handler := auth.NewHandler(service, idempotencyStore)
+
+	apiLimiter := middleware.NewLimiter(1000, time.Minute)
+	registerIPLimiter := middleware.NewLimiter(1000, time.Minute)
+	identifierLimiter := middleware.NewLimiter(1, time.Minute)
+	resetLimiters := func() {
+		apiLimiter.Reset()
+		registerIPLimiter.Reset()
+		identifierLimiter.Reset()
+	}
+
+	cfg := config.Config{
+		APIBasePath:           "/api",
+		RateLimitIgnoredPaths: []string{"/healthz"},
+		TrustedProxies:        []string{"127.0.0.1", "::1"},
+	}
+	router := httpserver.NewRouter(cfg, handler, httpserver.RateLimiters{
+		API:                apiLimiter,
+		RegisterIP:         registerIPLimiter,
+		RegisterIdentifier: identifierLimiter,
+	})
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -161,12 +177,21 @@ func TestProviderContractRegister(t *testing.T) {
 			"a new user can be registered": func(setup bool, _ models.ProviderState) (models.ProviderStateResponse, error) {
 				if setup {
 					state.reset("valid")
+					resetLimiters()
 				}
 				return nil, nil
 			},
 			"the registration data is invalid": func(setup bool, _ models.ProviderState) (models.ProviderStateResponse, error) {
 				if setup {
 					state.reset("invalid")
+					resetLimiters()
+				}
+				return nil, nil
+			},
+			"the registration rate limit is exceeded": func(setup bool, _ models.ProviderState) (models.ProviderStateResponse, error) {
+				if setup {
+					resetLimiters()
+					identifierLimiter.Allow("email:budi@example.com")
 				}
 				return nil, nil
 			},

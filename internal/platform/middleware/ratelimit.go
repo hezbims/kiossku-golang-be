@@ -33,6 +33,13 @@ func (l *Limiter) Allow(key string) bool {
 	return l.allowAt(key, time.Now())
 }
 
+// Reset clears all rate limit buckets.
+func (l *Limiter) Reset() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.buckets = make(map[string]*rateBucket)
+}
+
 func (l *Limiter) allowAt(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

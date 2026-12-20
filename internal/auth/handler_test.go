@@ -22,13 +22,14 @@ const testIdempotencyKey = "123e4567-e89b-42d3-a456-426614174000"
 func testRouter(svc *Service, idem idempotency.Store, limit int) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	handler := NewHandler(
-		svc,
-		idem,
+	router.Use(middleware.RateLimitIP(middleware.NewLimiter(limit, time.Minute), "/healthz"))
+	handler := NewHandler(svc, idem)
+	RegisterRoutes(
+		router.Group("/api"),
+		handler,
 		middleware.NewLimiter(limit, time.Minute),
 		middleware.NewLimiter(limit, time.Minute),
 	)
-	RegisterRoutes(router.Group("/api"), handler)
 	return router
 }
 

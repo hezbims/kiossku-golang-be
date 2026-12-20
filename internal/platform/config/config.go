@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -14,8 +15,11 @@ type Config struct {
 	DatabaseURL                          string
 	SupabaseURL                          string
 	SupabasePublishableKey               string
+	APIIPRateLimitPerMinute              int
 	RegisterIPRateLimitPerMinute         int
 	RegisterIdentifierRateLimitPerMinute int
+	RateLimitIgnoredPaths                []string
+	TrustedProxies                       []string
 }
 
 // Load reads configuration from the environment and validates required values.
@@ -26,8 +30,11 @@ func Load() (Config, error) {
 		DatabaseURL:                          strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		SupabaseURL:                          strings.TrimSpace(os.Getenv("SUPABASE__URL")),
 		SupabasePublishableKey:               firstNonEmpty(os.Getenv("SUPABASE__PUBLISHABLE_KEY"), os.Getenv("SUPABASE__ANON_KEY")),
+		APIIPRateLimitPerMinute:              envIntOrDefault("API_IP_RATE_LIMIT_PER_MINUTE", 120),
 		RegisterIPRateLimitPerMinute:         envIntOrDefault("REGISTER_IP_RATE_LIMIT_PER_MINUTE", 20),
 		RegisterIdentifierRateLimitPerMinute: envIntOrDefault("REGISTER_IDENTIFIER_RATE_LIMIT_PER_MINUTE", 5),
+		RateLimitIgnoredPaths:                envListOrDefault("RATE_LIMIT_IGNORED_PATHS", []string{"/healthz"}),
+		TrustedProxies:                       envListOrDefault("TRUSTED_PROXIES", []string{"127.0.0.1", "::1"}),
 	}
 
 	if cfg.SupabaseURL == "" {
@@ -45,11 +52,27 @@ func Load() (Config, error) {
 	if cfg.SupabasePublishableKey == "" {
 		return Config{}, fmt.Errorf("SUPABASE__PUBLISHABLE_KEY or SUPABASE__ANON_KEY is required")
 	}
+	if cfg.APIIPRateLimitPerMinute <= 0 {
+		return Config{}, fmt.Errorf("API_IP_RATE_LIMIT_PER_MINUTE must be positive")
+	}
 	if cfg.RegisterIPRateLimitPerMinute <= 0 {
 		return Config{}, fmt.Errorf("REGISTER_IP_RATE_LIMIT_PER_MINUTE must be positive")
 	}
 	if cfg.RegisterIdentifierRateLimitPerMinute <= 0 {
 		return Config{}, fmt.Errorf("REGISTER_IDENTIFIER_RATE_LIMIT_PER_MINUTE must be positive")
+	}
+	for _, path := range cfg.RateLimitIgnoredPaths {
+		if !strings.HasPrefix(path, "/") {
+			return Config{}, fmt.Errorf("RATE_LIMIT_IGNORED_PATHS entry %q must start with /", path)
+		}
+	}
+	for _, proxy := range cfg.TrustedProxies {
+		if net.ParseIP(proxy) != nil {
+			continue
+		}
+		if _, _, err := net.ParseCIDR(proxy); err != nil {
+			return Config{}, fmt.Errorf("TRUSTED_PROXIES entry %q must be an IP or CIDR", proxy)
+		}
 	}
 
 	return cfg, nil
@@ -69,6 +92,31 @@ func firstNonEmpty(values ...string) string {
 		}
 	}
 	return ""
+}
+
+func envListOrDefault(key string, fallback []string) []string {
+	raw, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return append([]string(nil), fallback...)
+	}
+
+	seen := make(map[string]struct{})
+	values := make([]string, 0)
+	for _, part := range strings.Split(raw, ",") {
+		value := strings.TrimSpace(part)
+		if value == "" {
+			continue
+		}
+		if _, exists := seen[value]; exists {
+			continue
+		}
+		seen[value] = struct{}{}
+		values = append(values, value)
+	}
+	if len(values) == 0 {
+		return append([]string(nil), fallback...)
+	}
+	return values
 }
 
 func envIntOrDefault(key string, fallback int) int {
