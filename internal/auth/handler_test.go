@@ -23,10 +23,11 @@ func testRouter(svc *Service, idem idempotency.Store, limit int) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	router.Use(middleware.RateLimitIP(middleware.NewLimiter(limit, time.Minute), "/healthz"))
-	handler := NewHandler(svc, idem)
+	handler := NewHandler(svc)
 	RegisterRoutes(
 		router.Group("/api"),
 		handler,
+		idem,
 		middleware.NewLimiter(limit, time.Minute),
 		middleware.NewLimiter(limit, time.Minute),
 	)

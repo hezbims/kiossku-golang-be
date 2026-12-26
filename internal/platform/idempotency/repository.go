@@ -106,6 +106,15 @@ func (r *Repository) MarkFailed(ctx context.Context, id uuid.UUID, status int, b
 	return nil
 }
 
+// Delete removes a record by ID. Missing records are ignored.
+func (r *Repository) Delete(ctx context.Context, id uuid.UUID) error {
+	err := r.client.IdempotencyRecord.DeleteOneID(id).Exec(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return fmt.Errorf("delete idempotency record: %w", err)
+	}
+	return nil
+}
+
 // DeleteExpired removes records whose expires_at is before the cutoff.
 func (r *Repository) DeleteExpired(ctx context.Context, before time.Time) (int, error) {
 	count, err := r.client.IdempotencyRecord.Delete().

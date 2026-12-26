@@ -66,10 +66,10 @@ concerns by file name.
 
 ### `handler.go` — HTTP boundary and request orchestration
 
-- Owns HTTP concerns: status codes, headers, body decoding, multipart parsing, rate limiting, and writing responses.
-- Owns boundary orchestration that spans multiple steps: the idempotency lifecycle (`Find`, `Reserve`, replaying stored responses, `MarkSucceeded`, `MarkFailed`), request hashing, grace periods, and deciding when to retry or reconcile.
+- Owns HTTP concerns: status codes, headers, body decoding, multipart parsing, and writing responses.
 - Calls domain operations on the service and asks `translator.go` to map domain error codes to HTTP statuses and messages before writing the response with `platform/response`.
-- May depend on boundary infrastructure ports (for example `idempotency.Store` and limiters) wired in `main.go`; must not implement pure business rules or access `ent` directly for feature persistence.
+- Reads idempotency context helpers from `platform/middleware` (record ID, retry flag, skip-persistence flag) when needed; the idempotency lifecycle itself lives in the middleware.
+- May depend on boundary infrastructure ports (for example limiters) wired in `main.go`; must not implement pure business rules or access `ent` directly for feature persistence.
 
 ### `service.go` — business rules and domain orchestration
 
@@ -129,13 +129,14 @@ concerns by file name.
 
 Keep HTTP and idempotency concerns out of the domain layer:
 
-- Transport concerns belong in `handler.go` and `translator.go`: HTTP status codes, headers (`Idempotency-Key`), request hashing, rate limiting, response envelope rendering, and translating domain codes to HTTP statuses/messages.
+- Transport concerns belong in `handler.go`, `translator.go`, and `platform/middleware`: HTTP status codes, headers (`Idempotency-Key`), request hashing, rate limiting, response envelope rendering, and translating domain codes to HTTP statuses/messages.
 - Domain code returns typed `ErrorCode` values only. User-facing error messages and status codes live exclusively in `translator.go`, not in `service.go`, `validation.go`, or `errors.go`.
-- Idempotency belongs in the handler, using the generic `idempotency.Store` port wired in `main.go`. The handler owns the full lifecycle: `Find`, `Reserve`, request-hash conflict checks, replaying stored responses, `MarkSucceeded`/`MarkFailed`, TTLs/grace periods, and retry/reconciliation decisions.
+- The idempotency lifecycle belongs in `platform/middleware.Idempotency`, using the generic `idempotency.Store` port wired in `main.go`. The middleware owns `Find`, `Reserve`, request-hash conflict checks, replaying stored responses, `MarkSucceeded`/`MarkFailed`, TTLs, and grace periods. Features configure scope/subject and may supply an optional `OnPending` callback (for example registration reconciliation in `auth/middleware.go`).
+- Handlers can read `IdempotencyRecord`, `IsIdempotencyRetry`, and call `SkipIdempotencyPersistence` for local validation failures that should not consume the key.
 - Idempotency records store the rendered HTTP response (status code and JSON body). That representation is boundary-specific and must not be produced by the service.
-- The service exposes domain operations and returns domain results or typed errors. When an external operation has an ambiguous outcome (timeout or 5xx), the service can return a domain error such as `ErrRegistrationPending` or expose a granular `Reconcile` operation; the handler decides when to call it and how to persist the outcome.
+- The service exposes domain operations and returns domain results or typed errors. When an external operation has an ambiguous outcome (timeout or 5xx), the service can return a domain error such as `ErrRegistrationPending` or expose a granular `Reconcile` operation; the handler or `OnPending` callback decides when to call it.
 - Do not pass idempotency keys or idempotency records into service methods. If the provider needs a correlation marker, pass it as an opaque attempt ID that the domain treats as data, not as an orchestration concept.
-- Service tests must not use idempotency fakes or assert HTTP status codes. Idempotency and HTTP behavior belong in handler tests.
+- Service tests must not use idempotency fakes or assert HTTP status codes. Idempotency and HTTP behavior belong in handler/middleware tests.
 
 Examples:
 
@@ -233,13 +234,13 @@ Keep the seed values in both places in sync.
 ```
 cmd/api
   └── internal/<feature>
-        ├── handler   → service, boundary infrastructure (idempotency store, limiter, response)
+        ├── handler   → service, boundary infrastructure (limiter, response, middleware context helpers)
         ├── service   → repository interfaces, provider/domain ports
         └── repository → ent, platform/database
 ```
 
 - Dependencies point **inward**: handler → service → repository → database.
-- The handler may depend on boundary infrastructure ports (for example `idempotency.Store` and rate limiters) whose implementations are wired in `main.go`; it must not access `ent` directly for feature persistence.
+- Feature routes configure platform middleware (rate limiting, idempotency) with ports such as `idempotency.Store` whose implementations are wired in `main.go`; handlers must not access `ent` directly for feature persistence.
 - The service must not import `gin`, `ent`, `net/http`, `platform/idempotency`, or `platform/response`.
 - A feature must **not import another feature**. If cross-feature access is needed, define a small
   interface in the consumer and wire the implementation in `main.go`.
@@ -256,7 +257,7 @@ prefix configurable so local, staging, and production base URLs can differ.
 
 `POST /api/auth/register` validates registration data and signs the user up through Supabase Auth. The request requires an `Idempotency-Key` UUID v4 header and accepts `email`, `full_name`, `password`, `phone_country_code`, and `phone_number`.
 
-Idempotency handling for registration lives in `handler.go`; the service exposes domain operations and must remain unaware of HTTP and idempotency records.
+Idempotency handling for registration is configured in `middleware.go` using `platform/middleware.Idempotency`, with an `OnPending` callback that reconciles pending signups; the service exposes domain operations and must remain unaware of HTTP and idempotency records.
 
 Configuration is documented in `.env.example`. In particular, the server needs `SUPABASE__PUBLISHABLE_KEY` (or `SUPABASE__ANON_KEY`) for signup and `DATABASE_URL` for profile/attempt storage and `auth.users` lookups.
 

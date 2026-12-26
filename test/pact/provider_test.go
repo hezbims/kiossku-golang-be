@@ -115,6 +115,17 @@ func (s *pactIdempotencyStore) MarkFailed(_ context.Context, id uuid.UUID, statu
 	return nil
 }
 
+func (s *pactIdempotencyStore) Delete(_ context.Context, id uuid.UUID) error {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	for key, record := range s.state.records {
+		if record.ID == id {
+			delete(s.state.records, key)
+		}
+	}
+	return nil
+}
+
 type pactProvider struct {
 	state *pactState
 }
@@ -138,7 +149,7 @@ func TestProviderContractRegister(t *testing.T) {
 	state := &pactState{records: make(map[uuid.UUID]*idempotency.Record)}
 	idempotencyStore := &pactIdempotencyStore{state: state}
 	service := auth.NewService(&pactRepo{}, &pactProvider{state: state})
-	handler := auth.NewHandler(service, idempotencyStore)
+	handler := auth.NewHandler(service)
 
 	apiLimiter := middleware.NewLimiter(1000, time.Minute)
 	registerIPLimiter := middleware.NewLimiter(1000, time.Minute)
@@ -154,7 +165,7 @@ func TestProviderContractRegister(t *testing.T) {
 		RateLimitIgnoredPaths: []string{"/healthz"},
 		TrustedProxies:        []string{"127.0.0.1", "::1"},
 	}
-	router := httpserver.NewRouter(cfg, handler, httpserver.RateLimiters{
+	router := httpserver.NewRouter(cfg, handler, idempotencyStore, httpserver.RateLimiters{
 		API:                apiLimiter,
 		RegisterIP:         registerIPLimiter,
 		RegisterIdentifier: identifierLimiter,

@@ -1,8 +1,6 @@
 package auth
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -86,11 +84,4 @@ func normalizePhoneNumber(value string) (string, bool) {
 		return "", false
 	}
 	return digits, true
-}
-
-func hashRegister(n RegisterInput) string {
-	sum := sha256.Sum256([]byte(
-		n.Email + "\x00" + n.FullName + "\x00" + n.PhoneE164 + "\x00" + n.Password,
-	))
-	return hex.EncodeToString(sum[:])
 }

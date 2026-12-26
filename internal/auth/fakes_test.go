@@ -126,6 +126,17 @@ func (s *fakeIdempotencyStore) MarkFailed(_ context.Context, id uuid.UUID, statu
 	return nil
 }
 
+func (s *fakeIdempotencyStore) Delete(_ context.Context, id uuid.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key, record := range s.records {
+		if record.ID == id {
+			delete(s.records, key)
+		}
+	}
+	return nil
+}
+
 type fakeProvider struct {
 	mu        sync.Mutex
 	calls     int
