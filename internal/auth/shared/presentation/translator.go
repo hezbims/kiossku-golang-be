@@ -51,26 +51,6 @@ var errorTranslations = map[domain.ErrorCode]errorTranslation{
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Password must be between 6 and 72 characters",
 	},
-	domain.CodeIdempotencyKeyInvalid: {
-		Status:  http.StatusBadRequest,
-		Message: "Idempotency-Key header is invalid",
-	},
-	domain.CodeIdempotencyKeyConflict: {
-		Status:  http.StatusConflict,
-		Message: "Idempotency-Key was already used with different request data",
-	},
-	domain.CodeIdempotencyInProgress: {
-		Status:  http.StatusConflict,
-		Message: "Registration with this Idempotency-Key is still in progress",
-	},
-	domain.CodeInvalidRequest: {
-		Status:  http.StatusBadRequest,
-		Message: "Request body is invalid",
-	},
-	domain.CodeRateLimited: {
-		Status:  http.StatusTooManyRequests,
-		Message: "Too many registration attempts. Please try again later.",
-	},
 	domain.CodeRegistrationPending: {
 		Status:  http.StatusServiceUnavailable,
 		Message: "Registration could not be confirmed. Retry with the same Idempotency-Key.",
@@ -79,19 +59,14 @@ var errorTranslations = map[domain.ErrorCode]errorTranslation{
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Registration failed",
 	},
-	domain.CodeInternalError: {
-		Status:  http.StatusInternalServerError,
-		Message: "Internal server error",
-	},
 }
 
 // TranslateCode maps a domain error code to an HTTP status and error item.
-// Unknown codes fall back to INTERNAL_ERROR/500.
+// Unknown codes fall back to a bare 500 without leaking internal details.
 func TranslateCode(code domain.ErrorCode) TranslatedError {
 	translation, ok := errorTranslations[code]
 	if !ok {
-		code = domain.CodeInternalError
-		translation = errorTranslations[domain.CodeInternalError]
+		return TranslatedError{Status: http.StatusInternalServerError}
 	}
 	return TranslatedError{
 		Status: translation.Status,
@@ -105,7 +80,7 @@ func TranslateCode(code domain.ErrorCode) TranslatedError {
 // TranslateCodes maps multiple domain error codes, preserving their order.
 func TranslateCodes(codes []domain.ErrorCode) TranslatedError {
 	if len(codes) == 0 {
-		return TranslateCode(domain.CodeInternalError)
+		return TranslatedError{Status: http.StatusInternalServerError}
 	}
 
 	items := make([]response.ErrorItem, 0, len(codes))

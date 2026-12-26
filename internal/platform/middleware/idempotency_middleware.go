@@ -27,18 +27,6 @@ const (
 	defaultIdempotencyTTL      = 24 * time.Hour
 	defaultIdempotencyGrace    = 30 * time.Second
 	defaultIdempotencyMaxBytes = int64(1 << 20)
-
-	idempotencyKeyInvalidType  = "IDEMPOTENCY_KEY_INVALID"
-	idempotencyKeyConflictType = "IDEMPOTENCY_KEY_CONFLICT"
-	idempotencyInProgressType  = "IDEMPOTENCY_IN_PROGRESS"
-	invalidRequestType         = "INVALID_REQUEST"
-	internalErrorType          = "INTERNAL_ERROR"
-
-	idempotencyKeyInvalidMessage  = "Idempotency-Key header is invalid"
-	idempotencyKeyConflictMessage = "Idempotency-Key was already used with different request data"
-	idempotencyInProgressMessage  = "Request with this Idempotency-Key is still in progress"
-	invalidRequestMessage         = "Request body is invalid"
-	internalErrorMessage          = "Internal server error"
 )
 
 var idempotencyKeyPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$`)
@@ -102,18 +90,18 @@ func Idempotency(store idempotency.Store, cfg IdempotencyConfig) gin.HandlerFunc
 	return func(c *gin.Context) {
 		rawKey := strings.TrimSpace(c.GetHeader(idempotencyHeaderName))
 		if !idempotencyKeyPattern.MatchString(rawKey) {
-			writeIdempotencyError(c, http.StatusBadRequest, idempotencyKeyInvalidType, idempotencyKeyInvalidMessage)
+			abortWithStatus(c, http.StatusBadRequest)
 			return
 		}
 		key, err := uuid.Parse(rawKey)
 		if err != nil {
-			writeIdempotencyError(c, http.StatusBadRequest, idempotencyKeyInvalidType, idempotencyKeyInvalidMessage)
+			abortWithStatus(c, http.StatusBadRequest)
 			return
 		}
 
 		body, ok := readAndRestoreBody(c, cfg.MaxBodyBytes)
 		if !ok {
-			writeIdempotencyError(c, http.StatusBadRequest, invalidRequestType, invalidRequestMessage)
+			abortWithStatus(c, http.StatusBadRequest)
 			return
 		}
 
@@ -132,7 +120,7 @@ func Idempotency(store idempotency.Store, cfg IdempotencyConfig) gin.HandlerFunc
 
 		existing, found, err := store.Find(ctx, scope, subject, key)
 		if err != nil {
-			writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+			abortWithStatus(c, http.StatusInternalServerError)
 			return
 		}
 		if found && !existing.ExpiresAt.Before(now) {
@@ -142,7 +130,7 @@ func Idempotency(store idempotency.Store, cfg IdempotencyConfig) gin.HandlerFunc
 
 		record, created, err := store.Reserve(ctx, scope, subject, key, requestHash, now, now.Add(cfg.TTL))
 		if err != nil {
-			writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+			abortWithStatus(c, http.StatusInternalServerError)
 			return
 		}
 		if !created {
@@ -164,7 +152,7 @@ func handleExistingRecord(
 	now time.Time,
 ) {
 	if record.RequestHash != requestHash {
-		writeIdempotencyError(c, http.StatusConflict, idempotencyKeyConflictType, idempotencyKeyConflictMessage)
+		abortWithStatus(c, http.StatusConflict)
 		return
 	}
 
@@ -174,7 +162,7 @@ func handleExistingRecord(
 	case idempotency.StatusPending:
 		handlePendingRecord(c, store, cfg, record, body, now)
 	default:
-		writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+		abortWithStatus(c, http.StatusInternalServerError)
 	}
 }
 
@@ -188,7 +176,7 @@ func handlePendingRecord(
 ) {
 	if cfg.OnPending == nil {
 		if now.Sub(record.UpdatedAt) < cfg.PendingGrace {
-			writeIdempotencyError(c, http.StatusConflict, idempotencyInProgressType, idempotencyInProgressMessage)
+			abortWithStatus(c, http.StatusConflict)
 			return
 		}
 		runHandler(c, store, record, true)
@@ -202,13 +190,13 @@ func handlePendingRecord(
 	case PendingPersist:
 		if !capture.written() {
 			capture.restore(c)
-			writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+			abortWithStatus(c, http.StatusInternalServerError)
 			return
 		}
 		ok := persistCaptured(c, store, record, capture)
 		capture.restore(c)
 		if !ok {
-			writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+			abortWithStatus(c, http.StatusInternalServerError)
 			return
 		}
 		capture.commit(c)
@@ -216,7 +204,7 @@ func handlePendingRecord(
 	case PendingKeep:
 		if !capture.written() {
 			capture.restore(c)
-			writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+			abortWithStatus(c, http.StatusInternalServerError)
 			return
 		}
 		capture.restore(c)
@@ -227,7 +215,7 @@ func handlePendingRecord(
 		runHandler(c, store, record, true)
 	default:
 		capture.restore(c)
-		writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+		abortWithStatus(c, http.StatusInternalServerError)
 	}
 }
 
@@ -241,13 +229,13 @@ func runHandler(c *gin.Context, store idempotency.Store, record *idempotency.Rec
 	capture.restore(c)
 
 	if !capture.written() {
-		writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+		abortWithStatus(c, http.StatusInternalServerError)
 		return
 	}
 
 	if c.GetBool(idempotencySkipContextKey) {
 		if err := store.Delete(c.Request.Context(), record.ID); err != nil {
-			writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+			abortWithStatus(c, http.StatusInternalServerError)
 			return
 		}
 		capture.commit(c)
@@ -256,7 +244,7 @@ func runHandler(c *gin.Context, store idempotency.Store, record *idempotency.Rec
 	}
 
 	if !persistCaptured(c, store, record, capture) {
-		writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+		abortWithStatus(c, http.StatusInternalServerError)
 		return
 	}
 
@@ -281,19 +269,22 @@ func persistCaptured(c *gin.Context, store idempotency.Store, record *idempotenc
 }
 
 func writeStoredResponse(c *gin.Context, record *idempotency.Record) {
-	if record.ResponseStatus == nil || len(record.ResponseBody) == 0 {
-		writeIdempotencyError(c, http.StatusInternalServerError, internalErrorType, internalErrorMessage)
+	if record.ResponseStatus == nil {
+		abortWithStatus(c, http.StatusInternalServerError)
 		return
 	}
-	c.Data(*record.ResponseStatus, "application/json; charset=utf-8", record.ResponseBody)
+	if len(record.ResponseBody) > 0 {
+		c.Data(*record.ResponseStatus, "application/json; charset=utf-8", record.ResponseBody)
+	} else {
+		response.WriteStatus(c, *record.ResponseStatus)
+	}
 	c.Abort()
 }
 
-func writeIdempotencyError(c *gin.Context, status int, code, message string) {
-	response.WriteErrors(c, status, []response.ErrorItem{{
-		Type:    code,
-		Message: message,
-	}})
+// abortWithStatus writes only a status code with an empty body and stops the
+// handler chain. Transport-level failures never carry the domain error envelope.
+func abortWithStatus(c *gin.Context, status int) {
+	response.WriteStatus(c, status)
 	c.Abort()
 }
 

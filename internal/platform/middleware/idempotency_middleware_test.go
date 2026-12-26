@@ -148,8 +148,8 @@ func TestIdempotencyReplaysResponseAndRejectsConflict(t *testing.T) {
 	}
 
 	conflict := performIdempotentRequest(t, router, middlewareTestKey, `{"name":"b"}`)
-	if conflict.Code != http.StatusConflict {
-		t.Fatalf("expected 409, got %d: %s", conflict.Code, conflict.Body.String())
+	if conflict.Code != http.StatusConflict || conflict.Body.Len() != 0 {
+		t.Fatalf("expected bare 409, got %d: %s", conflict.Code, conflict.Body.String())
 	}
 	if calls != 1 {
 		t.Fatalf("expected one handler call after conflict, got %d", calls)
@@ -167,8 +167,8 @@ func TestIdempotencyRejectsInvalidKey(t *testing.T) {
 
 	for _, key := range []string{"", "not-a-uuid"} {
 		rec := performIdempotentRequest(t, router, key, `{}`)
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("expected 400 for key %q, got %d", key, rec.Code)
+		if rec.Code != http.StatusBadRequest || rec.Body.Len() != 0 {
+			t.Fatalf("expected bare 400 for key %q, got %d: %s", key, rec.Code, rec.Body.String())
 		}
 	}
 	if len(store.records) != 0 {
@@ -193,8 +193,8 @@ func TestIdempotencyServerErrorStaysPending(t *testing.T) {
 	}
 
 	second := performIdempotentRequest(t, router, middlewareTestKey, `{"name":"a"}`)
-	if second.Code != http.StatusConflict {
-		t.Fatalf("expected 409 in progress, got %d: %s", second.Code, second.Body.String())
+	if second.Code != http.StatusConflict || second.Body.Len() != 0 {
+		t.Fatalf("expected bare 409 in progress, got %d: %s", second.Code, second.Body.String())
 	}
 	if calls != 1 {
 		t.Fatalf("expected one handler call, got %d", calls)
@@ -303,6 +303,31 @@ func TestIdempotencyOnPendingActions(t *testing.T) {
 			t.Fatalf("expected retry with same record, got %d calls=%d retried=%v id=%s", second.Code, calls, retried, retryRecordID)
 		}
 	})
+}
+
+func TestIdempotencyReplaysEmptyBodyFailure(t *testing.T) {
+	calls := 0
+	router, store := idempotencyTestRouter(func(c *gin.Context) {
+		calls++
+		c.Status(http.StatusBadRequest)
+	}, IdempotencyConfig{TTL: time.Hour})
+
+	first := performIdempotentRequest(t, router, middlewareTestKey, `{}`)
+	if first.Code != http.StatusBadRequest || first.Body.Len() != 0 {
+		t.Fatalf("expected bare 400, got %d: %s", first.Code, first.Body.String())
+	}
+	record := store.records[uuid.MustParse(middlewareTestKey)]
+	if record == nil || record.Status != idempotency.StatusFailed || len(record.ResponseBody) != 0 {
+		t.Fatalf("expected failed empty-body record, got %#v", record)
+	}
+
+	second := performIdempotentRequest(t, router, middlewareTestKey, `{}`)
+	if second.Code != http.StatusBadRequest || second.Body.Len() != 0 {
+		t.Fatalf("expected replayed bare 400, got %d: %s", second.Code, second.Body.String())
+	}
+	if calls != 1 {
+		t.Fatalf("expected one handler call, got %d", calls)
+	}
 }
 
 func TestIdempotencySkipPersistenceReleasesKey(t *testing.T) {

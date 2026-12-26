@@ -26,6 +26,12 @@ func WriteSuccess(c *gin.Context, status int, data any, message string) {
 	c.JSON(status, successResponse{Data: data, Message: message})
 }
 
+// WriteStatus writes only a status code with an empty body. Use it for
+// transport-level failures that carry no domain error envelope.
+func WriteStatus(c *gin.Context, status int) {
+	c.Status(status)
+}
+
 // WriteErrors writes the standard validation/domain error envelope.
 func WriteErrors(c *gin.Context, status int, errors []ErrorItem) {
 	c.JSON(status, errorResponse{Errors: errors})

@@ -1,3 +1,3 @@
-// Package response defines the JSON response envelope and maps domain errors
-// to HTTP status codes and messages in one place.
+// Package response defines the JSON success/error envelopes and low-level
+// response writers shared across features.
 package response

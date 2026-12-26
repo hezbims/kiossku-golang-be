@@ -80,27 +80,29 @@ func (r *Repository) Reserve(ctx context.Context, scope, subject string, key uui
 	return nil, false, fmt.Errorf("reserve idempotency record: could not replace expired record")
 }
 
-// MarkSucceeded stores a successful response for replay.
+// MarkSucceeded stores a successful response for replay. An empty body is
+// stored as no body.
 func (r *Repository) MarkSucceeded(ctx context.Context, id uuid.UUID, status int, body json.RawMessage) error {
-	err := r.client.IdempotencyRecord.UpdateOneID(id).
-		SetStatus(idempotencyrecord.StatusSucceeded).
-		SetResponseStatus(int16(status)).
-		SetResponseBody(jsontext.Value(body)).
-		Exec(ctx)
-	if err != nil {
-		return fmt.Errorf("mark idempotency record succeeded: %w", err)
-	}
-	return nil
+	return r.markResponse(ctx, id, idempotencyrecord.StatusSucceeded, status, body)
 }
 
-// MarkFailed stores a deterministic failure response for replay.
+// MarkFailed stores a deterministic failure response for replay. An empty body
+// is stored as no body.
 func (r *Repository) MarkFailed(ctx context.Context, id uuid.UUID, status int, body json.RawMessage) error {
-	err := r.client.IdempotencyRecord.UpdateOneID(id).
-		SetStatus(idempotencyrecord.StatusFailed).
-		SetResponseStatus(int16(status)).
-		SetResponseBody(jsontext.Value(body)).
-		Exec(ctx)
-	if err != nil {
+	return r.markResponse(ctx, id, idempotencyrecord.StatusFailed, status, body)
+}
+
+func (r *Repository) markResponse(ctx context.Context, id uuid.UUID, status idempotencyrecord.Status, responseStatus int, body json.RawMessage) error {
+	update := r.client.IdempotencyRecord.UpdateOneID(id).
+		SetStatus(status).
+		SetResponseStatus(int16(responseStatus))
+	if len(body) > 0 {
+		update.SetResponseBody(jsontext.Value(body))
+	}
+	if err := update.Exec(ctx); err != nil {
+		if status == idempotencyrecord.StatusSucceeded {
+			return fmt.Errorf("mark idempotency record succeeded: %w", err)
+		}
 		return fmt.Errorf("mark idempotency record failed: %w", err)
 	}
 	return nil

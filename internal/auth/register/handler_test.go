@@ -155,9 +155,8 @@ func TestHandlerRegisterIdempotencyKeyConflict(t *testing.T) {
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 	}
-	items := errorPayload(t, rec)
-	if len(items) == 0 || items[0].Type != string(domain.CodeIdempotencyKeyConflict) {
-		t.Fatalf("unexpected error payload: %s", rec.Body.String())
+	if rec.Body.Len() != 0 {
+		t.Fatalf("expected empty body for conflict, got %s", rec.Body.String())
 	}
 	if provider.calls != 1 {
 		t.Fatalf("expected one signup call, got %d", provider.calls)
@@ -195,6 +194,9 @@ func TestHandlerRegisterRejectsInvalidIdempotencyKey(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
 	}
+	if rec.Body.Len() != 0 {
+		t.Fatalf("expected empty body, got %s", rec.Body.String())
+	}
 }
 
 func TestHandlerRegisterRateLimited(t *testing.T) {
@@ -205,6 +207,32 @@ func TestHandlerRegisterRateLimited(t *testing.T) {
 	rec := performRegister(t, router, testIdempotencyKey, body)
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("expected 429, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if rec.Body.Len() != 0 {
+		t.Fatalf("expected empty body, got %s", rec.Body.String())
+	}
+}
+
+func TestHandlerRegisterProviderRateLimitedReturnsBareStatus(t *testing.T) {
+	repo := newFakeRepository()
+	idem := newFakeIdempotencyStore()
+	provider := &fakeProvider{err: &supabase.APIError{
+		StatusCode: 429,
+		ErrorCode:  "over_request_rate_limit",
+		Message:    "Too many requests",
+	}}
+	router := testRouter(NewService(repo, provider), idem, 100)
+
+	first := performRegister(t, router, testIdempotencyKey, requestBody())
+	if first.Code != http.StatusTooManyRequests || first.Body.Len() != 0 {
+		t.Fatalf("expected bare 429, got %d: %s", first.Code, first.Body.String())
+	}
+	second := performRegister(t, router, testIdempotencyKey, requestBody())
+	if second.Code != http.StatusTooManyRequests || second.Body.Len() != 0 {
+		t.Fatalf("expected replayed bare 429, got %d: %s", second.Code, second.Body.String())
+	}
+	if provider.calls != 1 {
+		t.Fatalf("expected one signup call, got %d", provider.calls)
 	}
 }
 
@@ -265,9 +293,8 @@ func TestHandlerRegisterPendingInProgress(t *testing.T) {
 	if second.Code != http.StatusConflict {
 		t.Fatalf("expected 409, got %d: %s", second.Code, second.Body.String())
 	}
-	items := errorPayload(t, second)
-	if len(items) == 0 || items[0].Type != string(domain.CodeIdempotencyInProgress) {
-		t.Fatalf("unexpected error payload: %s", second.Body.String())
+	if second.Body.Len() != 0 {
+		t.Fatalf("expected empty body for in-progress conflict, got %s", second.Body.String())
 	}
 	if provider.calls != 1 {
 		t.Fatalf("expected one signup call, got %d", provider.calls)

@@ -32,7 +32,7 @@ func (h *Handler) Register(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
 	if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil {
 		middleware.SkipIdempotencyPersistence(c)
-		writeTranslated(c, presentation.TranslateCode(domain.CodeInvalidRequest))
+		response.WriteStatus(c, http.StatusBadRequest)
 		return
 	}
 
@@ -92,7 +92,7 @@ func (h *Handler) executeSignup(c *gin.Context, attemptID uuid.UUID, input Regis
 		}
 		writeTranslated(c, translateRegisterError(err))
 	case errors.Is(err, ErrRateLimited):
-		writeTranslated(c, presentation.TranslateCode(domain.CodeRateLimited))
+		response.WriteStatus(c, http.StatusTooManyRequests)
 	case errors.Is(err, ErrRegistrationPending):
 		reconciled, found, reconcileErr := h.service.Reconcile(ctx, input.Email, attemptID)
 		if reconcileErr != nil || !found {
@@ -119,11 +119,15 @@ func hasErrorCode(codes []domain.ErrorCode, want domain.ErrorCode) bool {
 }
 
 func writeTranslated(c *gin.Context, translated presentation.TranslatedError) {
+	if len(translated.Items) == 0 {
+		response.WriteStatus(c, translated.Status)
+		return
+	}
 	response.WriteErrors(c, translated.Status, translated.Items)
 }
 
 func writeInternalError(c *gin.Context) {
-	writeTranslated(c, presentation.TranslateCode(domain.CodeInternalError))
+	response.WriteStatus(c, http.StatusInternalServerError)
 }
 
 func writeRegistrationPending(c *gin.Context) {

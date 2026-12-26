@@ -23,13 +23,13 @@ func TestEveryErrorCodeHasTranslation(t *testing.T) {
 	}
 }
 
-func TestTranslateCodeUnknownFallsBackToInternalError(t *testing.T) {
+func TestTranslateCodeUnknownFallsBackToBareInternalError(t *testing.T) {
 	translated := TranslateCode(domain.ErrorCode("UNKNOWN_CODE"))
 	if translated.Status != http.StatusInternalServerError {
 		t.Fatalf("expected 500, got %d", translated.Status)
 	}
-	if len(translated.Items) != 1 || translated.Items[0].Type != string(domain.CodeInternalError) {
-		t.Fatalf("unexpected items: %#v", translated.Items)
+	if len(translated.Items) != 0 {
+		t.Fatalf("expected no items, got %#v", translated.Items)
 	}
 }
 
@@ -45,11 +45,9 @@ func TestTranslateCodesPreservesOrder(t *testing.T) {
 	}
 }
 
-func TestTranslateCodesEmptyFallsBackToInternalError(t *testing.T) {
+func TestTranslateCodesEmptyFallsBackToBareInternalError(t *testing.T) {
 	translated := TranslateCodes(nil)
-	if translated.Status != http.StatusInternalServerError ||
-		len(translated.Items) != 1 ||
-		translated.Items[0].Type != string(domain.CodeInternalError) {
+	if translated.Status != http.StatusInternalServerError || len(translated.Items) != 0 {
 		t.Fatalf("unexpected translation: %#v", translated)
 	}
 }

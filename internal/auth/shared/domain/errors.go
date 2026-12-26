@@ -14,14 +14,8 @@ const (
 	CodePhoneNumberInvalid      ErrorCode = "PHONE_NUMBER_INVALID"
 	CodePhoneNumberAlreadyUsed  ErrorCode = "PHONE_NUMBER_ALREADY_USED"
 	CodePasswordInvalid         ErrorCode = "PASSWORD_INVALID"
-	CodeIdempotencyKeyInvalid   ErrorCode = "IDEMPOTENCY_KEY_INVALID"
-	CodeIdempotencyKeyConflict  ErrorCode = "IDEMPOTENCY_KEY_CONFLICT"
-	CodeIdempotencyInProgress   ErrorCode = "IDEMPOTENCY_IN_PROGRESS"
-	CodeInvalidRequest          ErrorCode = "INVALID_REQUEST"
-	CodeRateLimited             ErrorCode = "RATE_LIMITED"
 	CodeRegistrationPending     ErrorCode = "REGISTRATION_PENDING"
 	CodeRegistrationFailed      ErrorCode = "REGISTRATION_FAILED"
-	CodeInternalError           ErrorCode = "INTERNAL_ERROR"
 )
 
 var allErrorCodes = []ErrorCode{
@@ -33,14 +27,8 @@ var allErrorCodes = []ErrorCode{
 	CodePhoneNumberInvalid,
 	CodePhoneNumberAlreadyUsed,
 	CodePasswordInvalid,
-	CodeIdempotencyKeyInvalid,
-	CodeIdempotencyKeyConflict,
-	CodeIdempotencyInProgress,
-	CodeInvalidRequest,
-	CodeRateLimited,
 	CodeRegistrationPending,
 	CodeRegistrationFailed,
-	CodeInternalError,
 }
 
 // AllErrorCodes returns a copy of every domain error code.

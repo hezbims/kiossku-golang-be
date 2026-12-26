@@ -4,15 +4,16 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/domain"
 	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/presentation"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/idempotency"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/middleware"
+	"github.com/hezbims/kiossku-golang-be/internal/platform/response"
 )
 
 const (
@@ -52,7 +53,7 @@ func handlePendingRegistration(
 ) middleware.PendingAction {
 	var req RegisterRequest
 	if err := json.Unmarshal(body, &req); err != nil {
-		writeTranslated(c, presentation.TranslateCode(domain.CodeInvalidRequest))
+		response.WriteStatus(c, http.StatusBadRequest)
 		return middleware.PendingKeep
 	}
 
@@ -73,7 +74,7 @@ func handlePendingRegistration(
 	}
 
 	if time.Since(record.UpdatedAt) < registerPendingGrace {
-		writeTranslated(c, presentation.TranslateCode(domain.CodeIdempotencyInProgress))
+		response.WriteStatus(c, http.StatusConflict)
 		return middleware.PendingKeep
 	}
 	return middleware.PendingRetry

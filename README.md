@@ -93,7 +93,7 @@ composition only (`routes.go`, `doc.go`).
 #### `handler.go` — HTTP boundary and request orchestration
 
 - Owns HTTP concerns for that use case: status codes, headers, body decoding, multipart parsing, and writing responses.
-- Calls domain operations on the use-case service and asks the translator (`shared/presentation`, plus an optional use-case translator for sentinel errors) to map domain error codes to HTTP statuses and messages before writing the response with `platform/response`.
+- Calls domain operations on the use-case service and asks the translator (`shared/presentation`, plus an optional use-case translator for sentinel errors) to map domain error codes to HTTP statuses and messages before writing the response with `platform/response`. Transport-level failures (malformed/oversized body, invalid or conflicting idempotency key, rate limiting, unexpected internal errors) are not domain errors: write only the HTTP status with an empty body via `response.WriteStatus`.
 - Reads idempotency context helpers from `platform/middleware` (record ID, retry flag, skip-persistence flag) when needed; the idempotency lifecycle itself lives in the middleware.
 - May depend on boundary infrastructure ports (for example limiters) wired in `main.go`; must not implement pure business rules or access `ent` directly for feature persistence.
 
@@ -110,8 +110,7 @@ composition only (`routes.go`, `doc.go`).
 
 - Request and response structs with JSON/form/multipart tags for this use case.
 - Explicit mapping to and from models. **Never serialize ent entities directly**.
-- Mirrors the Android client contract: `{"data": ..., "message": ...}` on success,
-  `{"errors": [{"type": ..., "message": ...}], "message": ...}` for validation errors.
+- Mirrors the Android client contract: `{"data": ..., "message": ...}` on success, and `{"errors": [{"type": ..., "message": ...}], "message": ...}` for domain validation errors. Transport-level failures carry no body.
 
 #### `validation.go` — input validation and normalization
 
@@ -122,7 +121,7 @@ composition only (`routes.go`, `doc.go`).
 #### `errors.go` — use-case errors
 
 - Defines use-case-specific sentinel/typed errors (for example `ErrRateLimited`, `ErrRegistrationPending`) and provider-error mapping for this flow.
-- Domain errors carry codes only: no HTTP status, no user-facing messages, no response envelope.
+- Domain errors carry codes only: no HTTP status, no user-facing messages, no response envelope. Transport outcomes such as rate limiting or internal failures are not domain error codes; sentinels like `ErrRateLimited` are mapped directly to a bare status by the handler.
 - Use typed string constants, not `iota` integers, so codes stay stable in JSON contracts and logs.
 
 #### `middleware.go` — use-case boundary middleware (optional)
@@ -133,7 +132,7 @@ composition only (`routes.go`, `doc.go`).
 
 #### `translator.go` — use-case error mapping (optional)
 
-- Maps use-case sentinel errors (for example `ErrRegistrationPending`) to `ErrorCode` values or to translated errors from `shared/presentation`.
+- Maps use-case sentinel errors (for example `ErrRegistrationPending`) to `ErrorCode` values or to translated errors from `shared/presentation`. Errors with no domain code (rate limiting, internal failures) yield a bare HTTP status only.
 - Does not define HTTP statuses or user-facing message strings; those belong exclusively to `shared/presentation`.
 
 #### Tests (`*_test.go`)
@@ -151,14 +150,16 @@ wildcard commands (`go test ./...`, `go vet ./...`), which silently skips their 
 
 - Defines the feature's `ErrorCode` string enum (the stable API error `type` values), `ValidationError`, and shared models/value objects/constants used by multiple use cases.
 - Domain errors carry codes only: no HTTP status, no user-facing messages, no response envelope, no `gin`, `ent`, or platform transport packages.
+- `ErrorCode` is reserved for domain/business failures only (validation, conflicts, pending/failed use-case outcomes). Transport-level outcomes — invalid/malformed request bodies, invalid or conflicting `Idempotency-Key`, request in progress, rate limiting, internal errors — must never be `ErrorCode` values.
 - Must not import use-case packages, the feature root package, `shared/presentation`, or `shared/repository`.
 - All `ErrorCode` values live here because `shared/presentation` translates them; do not define error codes inside use-case packages.
 
 #### `shared/presentation/` — presentation translation
 
-- The only place that maps `ErrorCode` values to HTTP status codes and user-facing messages.
+- The only place that maps domain `ErrorCode` values to HTTP status codes and user-facing messages.
 - Converts domain errors (`ValidationError`, etc.) into HTTP error items for `platform/response`.
-- Unknown codes fall back to `INTERNAL_ERROR`/500 without leaking internal details.
+- Transport-level failures (400 malformed request, 400 invalid `Idempotency-Key`, 409 conflict/in-progress, 429 rate limited, 500 internal error) have no domain code and produce only an HTTP status with an empty body; middleware and handlers write them with `response.WriteStatus`.
+- Unknown codes fall back to a bare 500 without leaking internal details.
 - Contains no `gin`, `ent`, or business rules; the handler remains responsible for writing and persisting the translated response.
 - Covered by the translator completeness test: every `ErrorCode` in `shared/domain` must have a translation.
 
@@ -196,9 +197,10 @@ Keep HTTP and idempotency concerns out of the domain layer:
 
 - Transport concerns belong in use-case `handler.go` / `middleware.go`, `shared/presentation`, and `platform/middleware`: HTTP status codes, headers (`Idempotency-Key`), request hashing, rate limiting, response envelope rendering, and translating domain codes to HTTP statuses/messages.
 - Domain code returns typed `ErrorCode` values only. User-facing error messages and status codes live exclusively in `shared/presentation`, not in `service.go`, `validation.go`, `errors.go`, or `shared/domain`.
+- Only domain/validation failures use the `{"errors":[...]}` envelope. Transport-level failures (malformed body, invalid or conflicting `Idempotency-Key`, request still in progress, rate limiting, internal errors) return a bare HTTP status with an empty body and no `Content-Type`; they must not be added to the domain `ErrorCode` enum. Provider outcomes such as a throttled signup map to a use-case sentinel (for example `ErrRateLimited`) and the handler writes the bare status.
 - The idempotency lifecycle belongs in `platform/middleware.Idempotency`, using the generic `idempotency.Store` port wired in `main.go`. The middleware owns `Find`, `Reserve`, request-hash conflict checks, replaying stored responses, `MarkSucceeded`/`MarkFailed`, TTLs, and grace periods. Features configure scope/subject and may supply an optional `OnPending` callback (for example registration reconciliation in `internal/auth/register/middleware.go`).
 - Handlers can read `IdempotencyRecord`, `IsIdempotencyRetry`, and call `SkipIdempotencyPersistence` for local validation failures that should not consume the key.
-- Idempotency records store the rendered HTTP response (status code and JSON body). That representation is boundary-specific and must not be produced by the service.
+- Idempotency records store the rendered HTTP response (status code plus optional JSON body). Transport failures are stored and replayed as status-only responses with an empty body. That representation is boundary-specific and must not be produced by the service.
 - The service exposes domain operations and returns domain results or typed errors. When an external operation has an ambiguous outcome (timeout or 5xx), the service can return a domain error such as `ErrRegistrationPending` or expose a granular `Reconcile` operation; the handler or `OnPending` callback decides when to call it.
 - Do not pass idempotency keys or idempotency records into service methods. If the provider needs a correlation marker, pass it as an opaque attempt ID that the domain treats as data, not as an orchestration concept.
 - Service tests must not use idempotency fakes or assert HTTP status codes. Idempotency and HTTP behavior belong in handler/middleware tests.
@@ -220,6 +222,8 @@ Review red flags:
 - `service.go` references `http.Status*`, `*gin.Context`, `Idempotency-Key`, `idempotency.Record`, JSON response bodies, or `json.RawMessage`.
 - `service.go` imports `gin`, `ent`, `platform/idempotency`, `platform/response`, `shared/repository`, or another use-case package.
 - A use-case `service.go`, `validation.go`, `errors.go`, `translator.go`, or `shared/domain` contains user-facing message strings or an HTTP status mapped to a domain code.
+- A transport-level concern is modeled as an `ErrorCode` in `shared/domain` (for example `IDEMPOTENCY_KEY_INVALID`, `IDEMPOTENCY_KEY_CONFLICT`, `IDEMPOTENCY_IN_PROGRESS`, `INVALID_REQUEST`, `RATE_LIMITED`, `INTERNAL_ERROR`).
+- A middleware or handler writes a JSON error envelope for a transport-level failure instead of a bare status with an empty body.
 - A new `ErrorCode` in `shared/domain` has no entry in `shared/presentation/translator.go` (covered by the translator completeness test).
 - A service test needs an idempotency fake or checks an HTTP status code.
 - `handler.go` contains pure business rules or touches `ent` directly.

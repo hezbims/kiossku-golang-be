@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -24,7 +23,7 @@ func TestLimiterReset(t *testing.T) {
 	}
 }
 
-func TestRateLimitIPRejectsAndWritesEnvelope(t *testing.T) {
+func TestRateLimitIPRejectsWithBareStatus(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	limiter := NewLimiter(1, time.Minute)
@@ -52,21 +51,8 @@ func TestRateLimitIPRejectsAndWritesEnvelope(t *testing.T) {
 
 	second := httptest.NewRecorder()
 	router.ServeHTTP(second, httptest.NewRequest(http.MethodGet, "/limited", nil))
-	if second.Code != http.StatusTooManyRequests {
-		t.Fatalf("expected 429, got %d: %s", second.Code, second.Body.String())
-	}
-
-	var payload struct {
-		Errors []struct {
-			Type    string `json:"type"`
-			Message string `json:"message"`
-		} `json:"errors"`
-	}
-	if err := json.Unmarshal(second.Body.Bytes(), &payload); err != nil {
-		t.Fatal(err)
-	}
-	if len(payload.Errors) == 0 || payload.Errors[0].Type != "RATE_LIMITED" {
-		t.Fatalf("unexpected error payload: %s", second.Body.String())
+	if second.Code != http.StatusTooManyRequests || second.Body.Len() != 0 {
+		t.Fatalf("expected bare 429, got %d: %s", second.Code, second.Body.String())
 	}
 }
 

@@ -45,9 +45,6 @@ func RateLimitIP(limiter *Limiter, ignoredPaths ...string) gin.HandlerFunc {
 }
 
 func abortRateLimited(c *gin.Context) {
-	response.WriteErrors(c, http.StatusTooManyRequests, []response.ErrorItem{{
-		Type:    "RATE_LIMITED",
-		Message: "Too many requests. Please try again later.",
-	}})
+	response.WriteStatus(c, http.StatusTooManyRequests)
 	c.Abort()
 }
