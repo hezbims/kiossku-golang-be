@@ -33,16 +33,37 @@ Stack: **Gin** + **ent** + **Atlas** (versioned migrations).
 │   └── ...                      # Generated client code
 ├── migrations/                  # Atlas versioned migrations + atlas.sum
 ├── internal/
-│   ├── auth/                    # Feature: guest, login, register, refresh, logout, profile
-│   │   ├── handler.go           # HTTP boundary and request orchestration
-│   │   ├── service.go           # Business rules / domain operations
-│   │   ├── repository.go        # Persistence
-│   │   ├── dto.go               # Request/response contracts + mapping
-│   │   ├── routes.go            # Route registration for this feature
-│   │   ├── errors.go            # Typed ErrorCode enum and domain errors
-│   │   └── translator.go        # ErrorCode → HTTP status + user-facing message
-│   ├── product/                 # Feature: list, detail, create listing, image handling
-│   │   └── ...                  # Same file layout as auth
+│   ├── auth/                    # Feature: register, login, refresh, logout, profile, ...
+│   │   ├── shared/              # Code shared by multiple auth use cases (no Go files here)
+│   │   │   ├── domain/          # ErrorCode enum, ValidationError, shared models/constants
+│   │   │   │   └── errors.go
+│   │   │   ├── presentation/    # ErrorCode → HTTP status + user-facing message
+│   │   │   │   └── translator.go
+│   │   │   └── repository/      # Persistence adapter shared by auth use cases
+│   │   │       └── repository.go
+│   │   ├── register/            # Use case: POST /auth/register
+│   │   │   ├── handler.go       # HTTP boundary and request orchestration
+│   │   │   ├── service.go       # Business rules / domain operations
+│   │   │   ├── dto.go           # Request/response contracts + mapping
+│   │   │   ├── validation.go    # Input validation and normalization
+│   │   │   ├── errors.go        # Use-case-specific typed/sentinel errors
+│   │   │   ├── middleware.go    # Use-case idempotency/rate-limit configuration
+│   │   │   ├── translator.go    # Optional: use-case errors → ErrorCode translations
+│   │   │   └── *_test.go
+│   │   ├── login/               # Use case: login (same file layout as register)
+│   │   ├── profile/             # Use case: profile (same file layout as register)
+│   │   ├── routes.go            # Composition only: wires use-case routes + middleware
+│   │   └── doc.go
+│   ├── product/                 # Feature: create listing, list, detail
+│   │   ├── shared/
+│   │   │   ├── domain/
+│   │   │   ├── presentation/
+│   │   │   └── repository/
+│   │   ├── create/              # Use case: create listing + image handling
+│   │   ├── list/                # Use case: list products
+│   │   ├── detail/              # Use case: product detail
+│   │   ├── routes.go
+│   │   └── doc.go
 │   └── platform/                # Shared infrastructure — no business logic
 │       ├── config/              # Env/config loading
 │       ├── database/            # ent client, soft-delete registration, transactions
@@ -60,57 +81,101 @@ Stack: **Gin** + **ent** + **Atlas** (versioned migrations).
 
 ## Layer Responsibilities
 
-Each feature package (`auth`, `product`) is organized by **layer as files**, not as
-sub-packages. A single feature package keeps a change local while still separating
-concerns by file name.
+Each feature (`auth`, `product`) is organized by **use-case packages**. A use-case
+folder (`register`, `login`, `product/create`, ...) contains that use case's layers as
+files, so a change to one flow stays local while layers are still separated by file
+name. Code needed by more than one use case lives in the feature's `shared/`
+subpackages (`domain`, `presentation`, `repository`). The feature root package is
+composition only (`routes.go`, `doc.go`).
 
-### `handler.go` — HTTP boundary and request orchestration
+### Inside a use-case package (`internal/<feature>/<usecase>/`)
 
-- Owns HTTP concerns: status codes, headers, body decoding, multipart parsing, and writing responses.
-- Calls domain operations on the service and asks `translator.go` to map domain error codes to HTTP statuses and messages before writing the response with `platform/response`.
+#### `handler.go` — HTTP boundary and request orchestration
+
+- Owns HTTP concerns for that use case: status codes, headers, body decoding, multipart parsing, and writing responses.
+- Calls domain operations on the use-case service and asks the translator (`shared/presentation`, plus an optional use-case translator for sentinel errors) to map domain error codes to HTTP statuses and messages before writing the response with `platform/response`.
 - Reads idempotency context helpers from `platform/middleware` (record ID, retry flag, skip-persistence flag) when needed; the idempotency lifecycle itself lives in the middleware.
 - May depend on boundary infrastructure ports (for example limiters) wired in `main.go`; must not implement pure business rules or access `ent` directly for feature persistence.
 
-### `service.go` — business rules and domain orchestration
+#### `service.go` — business rules and domain orchestration
 
-- Implements use cases, authorization rules, and domain orchestration.
-- Exposes small domain operations when a boundary workflow needs to coordinate them (for example `CheckUniqueness`, `SignUp`, `Reconcile`).
-- Depends on repository interfaces and domain/provider ports (security, storage, mailer, Supabase Auth).
-- Must not import `gin`, `ent`, `net/http`, `platform/idempotency`, or `platform/response`.
+- Implements that single use case: authorization rules and domain orchestration.
+- Exposes small domain operations when the boundary workflow needs to coordinate them (for example `CheckUniqueness`, `SignUp`, `Reconcile`).
+- Depends on narrow ports declared in the use-case package (repository and provider interfaces such as security, storage, mailer, Supabase Auth). The concrete repository adapter lives in `shared/repository` and is wired in `main.go`.
+- Must not import `gin`, `ent`, `net/http`, `platform/idempotency`, `platform/response`, `shared/repository`, or another use-case package.
 - Must not know about HTTP status codes, response envelopes, headers, or `Idempotency-Key`.
 - Errors are typed domain errors (see `errors.go`), never `int` HTTP statuses.
 
-### `repository.go` — persistence
+#### `dto.go` — API contracts
 
-- The only place that touches `*ent.Client` for this feature.
-- Exposes domain-oriented methods (`FindByEmail`, `ListPublished`, `CreateWithImages`).
-- Returns domain/ent models; no HTTP types.
-- Transaction boundaries are owned here or by a `platform/database` helper.
-
-### `dto.go` — API contracts
-
-- Request and response structs with JSON/form/multipart tags.
+- Request and response structs with JSON/form/multipart tags for this use case.
 - Explicit mapping to and from models. **Never serialize ent entities directly**.
 - Mirrors the Android client contract: `{"data": ..., "message": ...}` on success,
   `{"errors": [{"type": ..., "message": ...}], "message": ...}` for validation errors.
 
-### `routes.go` — route registration
+#### `validation.go` — input validation and normalization
 
-- Registers the feature's routes and middleware on a `*gin.RouterGroup`.
-- `cmd/api/main.go` stays a thin composition root that calls each feature's `RegisterRoutes`.
+- Validates and normalizes this use case's request data and returns typed `ErrorCode` values only.
+- Must not contain HTTP statuses, user-facing messages, or transport types.
+- If validation/normalization is needed by a second use case, move it to `shared/domain` instead of importing another use case.
 
-### `errors.go` — typed errors and ErrorCode enum
+#### `errors.go` — use-case errors
 
-- Defines the typed `ErrorCode` string enum (the stable API error `type` values) and feature-specific sentinel/typed errors (validation codes, pending/rate-limited outcomes, etc.).
+- Defines use-case-specific sentinel/typed errors (for example `ErrRateLimited`, `ErrRegistrationPending`) and provider-error mapping for this flow.
 - Domain errors carry codes only: no HTTP status, no user-facing messages, no response envelope.
 - Use typed string constants, not `iota` integers, so codes stay stable in JSON contracts and logs.
 
-### `translator.go` — presentation translation
+#### `middleware.go` — use-case boundary middleware (optional)
+
+- Configures use-case-specific boundary behavior on top of `platform/middleware`: idempotency scope/subject, `OnPending` reconciliation, and rate-limit identifier extraction.
+- Belongs to the use case because it consumes that use case's request body/DTO and validation.
+- Generic idempotency/rate-limit lifecycle stays in `platform/middleware`.
+
+#### `translator.go` — use-case error mapping (optional)
+
+- Maps use-case sentinel errors (for example `ErrRegistrationPending`) to `ErrorCode` values or to translated errors from `shared/presentation`.
+- Does not define HTTP statuses or user-facing message strings; those belong exclusively to `shared/presentation`.
+
+#### Tests (`*_test.go`)
+
+- Live next to the use-case files they cover, with fakes implementing only the narrow ports that use case needs.
+- Handler/middleware tests cover HTTP and idempotency behavior; service tests assert domain results and error codes only.
+
+### Shared packages inside a feature (`internal/<feature>/shared/`)
+
+`shared/` is a grouping folder only; it contains no Go files. Do not prefix it or
+other folders with `_`: Go tools ignore directories beginning with `_` or `.` during
+wildcard commands (`go test ./...`, `go vet ./...`), which silently skips their tests.
+
+#### `shared/domain/` — shared domain types
+
+- Defines the feature's `ErrorCode` string enum (the stable API error `type` values), `ValidationError`, and shared models/value objects/constants used by multiple use cases.
+- Domain errors carry codes only: no HTTP status, no user-facing messages, no response envelope, no `gin`, `ent`, or platform transport packages.
+- Must not import use-case packages, the feature root package, `shared/presentation`, or `shared/repository`.
+- All `ErrorCode` values live here because `shared/presentation` translates them; do not define error codes inside use-case packages.
+
+#### `shared/presentation/` — presentation translation
 
 - The only place that maps `ErrorCode` values to HTTP status codes and user-facing messages.
-- Converts domain errors (`ValidationError`, `ErrRateLimited`, `ErrRegistrationPending`) into HTTP error items for `platform/response`.
+- Converts domain errors (`ValidationError`, etc.) into HTTP error items for `platform/response`.
 - Unknown codes fall back to `INTERNAL_ERROR`/500 without leaking internal details.
 - Contains no `gin`, `ent`, or business rules; the handler remains responsible for writing and persisting the translated response.
+- Covered by the translator completeness test: every `ErrorCode` in `shared/domain` must have a translation.
+
+#### `shared/repository/` — shared feature persistence
+
+- The only place that touches `*ent.Client` and feature-specific SQL (for example `auth.users`) for this feature.
+- Implements the narrow interfaces declared by use-case packages; exposes domain-oriented methods (`FindByEmail`, `ListPublished`, `CreateWithImages`).
+- Returns `shared/domain` models or simple values to services; never exposes ent entities through service interfaces. No HTTP types.
+- Transaction boundaries are owned here or by a `platform/database` helper.
+- Must not import use-case packages or the feature root package.
+
+### Feature root (`internal/<feature>/routes.go`, `doc.go`)
+
+- `routes.go` is composition only: it registers the feature's routes and use-case middleware on a `*gin.RouterGroup` and wires use-case handlers, shared helpers, and platform middleware.
+- Imports use-case packages and `shared/*`; contains no business rules, DTO/validation logic, or handler bodies.
+- Use-case packages must never import the feature root package (that would create an import cycle, since the root imports the use cases).
+- `cmd/api/main.go` stays a thin composition root that calls each feature's `RegisterRoutes`.
 
 ### `platform/*` — shared infrastructure
 
@@ -121,17 +186,17 @@ concerns by file name.
 
 ### `cmd/api/main.go` — composition root
 
-- Loads config, opens the database/ent client, builds the router, wires repositories → services →
-  handlers, starts the server, and shuts it down gracefully.
+- Loads config, opens the database/ent client, builds the router, wires `shared/repository` →
+  use-case services → handlers → feature `RegisterRoutes`, starts the server, and shuts it down gracefully.
 - Manual dependency injection only; no DI framework.
 
 ## Transport vs Domain Boundary Rules
 
 Keep HTTP and idempotency concerns out of the domain layer:
 
-- Transport concerns belong in `handler.go`, `translator.go`, and `platform/middleware`: HTTP status codes, headers (`Idempotency-Key`), request hashing, rate limiting, response envelope rendering, and translating domain codes to HTTP statuses/messages.
-- Domain code returns typed `ErrorCode` values only. User-facing error messages and status codes live exclusively in `translator.go`, not in `service.go`, `validation.go`, or `errors.go`.
-- The idempotency lifecycle belongs in `platform/middleware.Idempotency`, using the generic `idempotency.Store` port wired in `main.go`. The middleware owns `Find`, `Reserve`, request-hash conflict checks, replaying stored responses, `MarkSucceeded`/`MarkFailed`, TTLs, and grace periods. Features configure scope/subject and may supply an optional `OnPending` callback (for example registration reconciliation in `auth/middleware.go`).
+- Transport concerns belong in use-case `handler.go` / `middleware.go`, `shared/presentation`, and `platform/middleware`: HTTP status codes, headers (`Idempotency-Key`), request hashing, rate limiting, response envelope rendering, and translating domain codes to HTTP statuses/messages.
+- Domain code returns typed `ErrorCode` values only. User-facing error messages and status codes live exclusively in `shared/presentation`, not in `service.go`, `validation.go`, `errors.go`, or `shared/domain`.
+- The idempotency lifecycle belongs in `platform/middleware.Idempotency`, using the generic `idempotency.Store` port wired in `main.go`. The middleware owns `Find`, `Reserve`, request-hash conflict checks, replaying stored responses, `MarkSucceeded`/`MarkFailed`, TTLs, and grace periods. Features configure scope/subject and may supply an optional `OnPending` callback (for example registration reconciliation in `internal/auth/register/middleware.go`).
 - Handlers can read `IdempotencyRecord`, `IsIdempotencyRetry`, and call `SkipIdempotencyPersistence` for local validation failures that should not consume the key.
 - Idempotency records store the rendered HTTP response (status code and JSON body). That representation is boundary-specific and must not be produced by the service.
 - The service exposes domain operations and returns domain results or typed errors. When an external operation has an ambiguous outcome (timeout or 5xx), the service can return a domain error such as `ErrRegistrationPending` or expose a granular `Reconcile` operation; the handler or `OnPending` callback decides when to call it.
@@ -153,11 +218,15 @@ Reconcile(ctx context.Context, email string, attemptID uuid.UUID) (RegisterResul
 Review red flags:
 
 - `service.go` references `http.Status*`, `*gin.Context`, `Idempotency-Key`, `idempotency.Record`, JSON response bodies, or `json.RawMessage`.
-- `service.go` imports `platform/idempotency` or `platform/response`.
-- `service.go`, `validation.go`, or `errors.go` contains user-facing message strings or an HTTP status mapped to a domain code.
-- A new `ErrorCode` has no entry in `translator.go` (covered by the translator completeness test).
+- `service.go` imports `gin`, `ent`, `platform/idempotency`, `platform/response`, `shared/repository`, or another use-case package.
+- A use-case `service.go`, `validation.go`, `errors.go`, `translator.go`, or `shared/domain` contains user-facing message strings or an HTTP status mapped to a domain code.
+- A new `ErrorCode` in `shared/domain` has no entry in `shared/presentation/translator.go` (covered by the translator completeness test).
 - A service test needs an idempotency fake or checks an HTTP status code.
 - `handler.go` contains pure business rules or touches `ent` directly.
+- A use case imports another use case, the feature root package, or `shared/repository` directly from a service instead of declaring a narrow port.
+- A `shared/*` package imports a use-case package or the feature root package.
+- Feature `routes.go` contains business rules, DTO/validation logic, or handler bodies.
+- A shared folder inside a feature is added as a single mixed package (for example `shared/repository.go` + `shared/translator.go`) or prefixed with `_`.
 
 ## Data Model
 
@@ -233,20 +302,42 @@ Keep the seed values in both places in sync.
 
 ```
 cmd/api
-  └── internal/<feature>
-        ├── handler   → service, boundary infrastructure (limiter, response, middleware context helpers)
-        ├── service   → repository interfaces, provider/domain ports
-        └── repository → ent, platform/database
+  └── internal/<feature>                     (root package: routes.go, doc.go)
+        ├── routes            → use cases, shared/*, platform/*
+        ├── <usecase>/
+        │     ├── handler     → service, translators, boundary infrastructure
+        │     ├── service     → use-case ports (declared locally), shared/domain
+        │     └── dto/validation/errors/middleware (stay in the use-case package)
+        └── shared/
+              ├── domain       → stdlib only
+              ├── presentation → shared/domain, platform/response
+              └── repository   → shared/domain, ent, platform/database
 ```
 
-- Dependencies point **inward**: handler → service → repository → database.
-- Feature routes configure platform middleware (rate limiting, idempotency) with ports such as `idempotency.Store` whose implementations are wired in `main.go`; handlers must not access `ent` directly for feature persistence.
-- The service must not import `gin`, `ent`, `net/http`, `platform/idempotency`, or `platform/response`.
+- Dependencies point **inward**: handler → service → ports ← repository implementation;
+  the concrete `shared/repository` adapter is wired in `main.go`, not imported by services.
+- Feature root routes configure platform middleware (rate limiting, idempotency) with ports such as
+  `idempotency.Store` whose implementations are wired in `main.go`; handlers must not access `ent`
+  directly for feature persistence.
+- A use-case service must not import `gin`, `ent`, `net/http`, `platform/idempotency`,
+  `platform/response`, `shared/repository`, or another use case.
+- Use cases inside the same feature must **not import each other**. If logic is shared by multiple
+  use cases, move pure logic to `shared/domain` and persistence to `shared/repository` (with narrow
+  interfaces declared in each use-case package).
+- `shared/*` packages must **not import use-case packages or the feature root package**. Use-case
+  packages must **not import the feature root package** either; the root imports use cases, never the
+  reverse.
 - A feature must **not import another feature**. If cross-feature access is needed, define a small
   interface in the consumer and wire the implementation in `main.go`.
 - Shared request-scoped values live in `platform/requestctx`, not in `auth`.
-- Layer separation inside a feature is enforced by convention (one Go package). If a hard boundary
-  is ever needed, split that feature into sub-packages later.
+- Layer separation between use cases and shared packages is enforced by Go packages; inside a
+  use-case package, layers are separated by file name (`handler.go`, `service.go`, etc.) — do not
+  create nested layer sub-packages inside a use case.
+- Inside `shared/`, keep separate packages per concern (`domain`, `presentation`, `repository`) and
+  not one mixed `shared` package: in Go, importing one file's package pulls in all dependencies of
+  that package.
+- Do not use `utils`/`common` packages, and do not prefix feature sub-folders with `_` (Go tooling
+  ignores `_`/`.` directories in `./...` patterns). Use the `shared/<concern>` grouping instead.
 
 ## API Base Path
 
@@ -257,7 +348,7 @@ prefix configurable so local, staging, and production base URLs can differ.
 
 `POST /api/auth/register` validates registration data and signs the user up through Supabase Auth. The request requires an `Idempotency-Key` UUID v4 header and accepts `email`, `full_name`, `password`, `phone_country_code`, and `phone_number`.
 
-Idempotency handling for registration is configured in `middleware.go` using `platform/middleware.Idempotency`, with an `OnPending` callback that reconciles pending signups; the service exposes domain operations and must remain unaware of HTTP and idempotency records.
+Idempotency handling for registration is configured in `internal/auth/register/middleware.go` using `platform/middleware.Idempotency`, with an `OnPending` callback that reconciles pending signups; the service exposes domain operations and must remain unaware of HTTP and idempotency records.
 
 Configuration is documented in `.env.example`. In particular, the server needs `SUPABASE__PUBLISHABLE_KEY` (or `SUPABASE__ANON_KEY`) for signup and `DATABASE_URL` for profile/attempt storage and `auth.users` lookups.
 
@@ -274,7 +365,8 @@ go test -tags=pact ./test/pact
 
 ## Next Steps
 
-1. Implement `auth` login/profile features and backend Supabase JWT verification.
-2. Implement `product` (list, detail, create) and image storage.
-3. Add refresh-token and email-verification token tables for revocation and one-time use if needed alongside Supabase Auth.
-4. Add phone verification flow when required.
+1. Refactor the existing `auth` registration code into the use-case layout above (`auth/register`, `auth/shared/{domain,presentation,repository}`) without behavior changes, then update `main.go` wiring.
+2. Implement `auth` login/profile use cases and backend Supabase JWT verification.
+3. Implement `product` use cases (`create`, `list`, `detail`) and image storage.
+4. Add refresh-token and email-verification token tables for revocation and one-time use if needed alongside Supabase Auth.
+5. Add phone verification flow when required.
