@@ -1,4 +1,4 @@
-package auth
+package repository
 
 import (
 	"context"
@@ -11,8 +11,8 @@ import (
 	"github.com/hezbims/kiossku-golang-be/ent/user"
 )
 
-// Repository is the persistence adapter for identity lookups. Application
-// profiles use ent, while Supabase Auth data is queried from the
+// Repository is the shared auth persistence adapter for identity lookups.
+// Application profiles use ent, while Supabase Auth data is queried from the
 // Supabase-managed auth schema.
 type Repository struct {
 	client *ent.Client

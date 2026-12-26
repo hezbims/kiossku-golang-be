@@ -1,4 +1,4 @@
-package auth
+package register
 
 // RegisterRequest is the JSON body of POST /api/auth/register.
 type RegisterRequest struct {

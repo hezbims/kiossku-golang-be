@@ -5,9 +5,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/hezbims/kiossku-golang-be/internal/auth"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/config"
-	"github.com/hezbims/kiossku-golang-be/internal/platform/idempotency"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/middleware"
 )
 
@@ -18,9 +16,9 @@ type RateLimiters struct {
 	RegisterIdentifier *middleware.Limiter
 }
 
-// NewRouter builds the Gin engine with feature routes mounted under the
-// configured API base path.
-func NewRouter(cfg config.Config, registerHandler *auth.Handler, idem idempotency.Store, limiters RateLimiters) *gin.Engine {
+// NewRouter builds the base Gin engine. Feature routes are registered by the
+// composition root under the configured API base path.
+func NewRouter(cfg config.Config, limiters RateLimiters) *gin.Engine {
 	router := gin.New()
 	router.Use(gin.Logger(), gin.Recovery())
 	_ = router.SetTrustedProxies(cfg.TrustedProxies)
@@ -30,7 +28,5 @@ func NewRouter(cfg config.Config, registerHandler *auth.Handler, idem idempotenc
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	})
 
-	api := router.Group(cfg.APIBasePath)
-	auth.RegisterRoutes(api, registerHandler, idem, limiters.RegisterIP, limiters.RegisterIdentifier)
 	return router
 }

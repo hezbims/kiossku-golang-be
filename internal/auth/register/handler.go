@@ -1,4 +1,4 @@
-package auth
+package register
 
 import (
 	"encoding/json"
@@ -8,16 +8,18 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/domain"
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/presentation"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/middleware"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/response"
 )
 
-// Handler is the HTTP boundary for auth endpoints.
+// Handler is the HTTP boundary for the registration use case.
 type Handler struct {
 	service *Service
 }
 
-// NewHandler creates an auth HTTP handler.
+// NewHandler creates a registration HTTP handler.
 func NewHandler(service *Service) *Handler {
 	return &Handler{
 		service: service,
@@ -30,14 +32,14 @@ func (h *Handler) Register(c *gin.Context) {
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20)
 	if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil {
 		middleware.SkipIdempotencyPersistence(c)
-		writeTranslated(c, translateCode(CodeInvalidRequest))
+		writeTranslated(c, presentation.TranslateCode(domain.CodeInvalidRequest))
 		return
 	}
 
 	input, validationCodes := validateRegister(req)
 	if len(validationCodes) > 0 {
 		middleware.SkipIdempotencyPersistence(c)
-		writeTranslated(c, translateCodes(validationCodes))
+		writeTranslated(c, presentation.TranslateCodes(validationCodes))
 		return
 	}
 
@@ -61,7 +63,7 @@ func (h *Handler) executeSignup(c *gin.Context, attemptID uuid.UUID, input Regis
 			return
 		}
 		if len(codes) > 0 {
-			writeTranslated(c, translateCodes(codes))
+			writeTranslated(c, presentation.TranslateCodes(codes))
 			return
 		}
 	}
@@ -72,12 +74,12 @@ func (h *Handler) executeSignup(c *gin.Context, attemptID uuid.UUID, input Regis
 		return
 	}
 
-	var validationErr *ValidationError
+	var validationErr *domain.ValidationError
 	switch {
 	case errors.As(err, &validationErr):
 		// A resumed attempt may be told the email already exists even though the
 		// earlier attempt actually created it. Reconcile once more before failing.
-		if !checkUniqueness && hasErrorCode(validationErr.Codes, CodeEmailAlreadyUsed) {
+		if !checkUniqueness && hasErrorCode(validationErr.Codes, domain.CodeEmailAlreadyUsed) {
 			reconciled, found, reconcileErr := h.service.Reconcile(ctx, input.Email, attemptID)
 			if reconcileErr != nil {
 				writeRegistrationPending(c)
@@ -90,7 +92,7 @@ func (h *Handler) executeSignup(c *gin.Context, attemptID uuid.UUID, input Regis
 		}
 		writeTranslated(c, translateRegisterError(err))
 	case errors.Is(err, ErrRateLimited):
-		writeTranslated(c, translateCode(CodeRateLimited))
+		writeTranslated(c, presentation.TranslateCode(domain.CodeRateLimited))
 	case errors.Is(err, ErrRegistrationPending):
 		reconciled, found, reconcileErr := h.service.Reconcile(ctx, input.Email, attemptID)
 		if reconcileErr != nil || !found {
@@ -107,7 +109,7 @@ func writeRegistrationSuccess(c *gin.Context, result RegisterResult) {
 	response.WriteSuccess(c, http.StatusCreated, result, "Registration successful")
 }
 
-func hasErrorCode(codes []ErrorCode, want ErrorCode) bool {
+func hasErrorCode(codes []domain.ErrorCode, want domain.ErrorCode) bool {
 	for _, code := range codes {
 		if code == want {
 			return true
@@ -116,14 +118,14 @@ func hasErrorCode(codes []ErrorCode, want ErrorCode) bool {
 	return false
 }
 
-func writeTranslated(c *gin.Context, translated translatedError) {
+func writeTranslated(c *gin.Context, translated presentation.TranslatedError) {
 	response.WriteErrors(c, translated.Status, translated.Items)
 }
 
 func writeInternalError(c *gin.Context) {
-	writeTranslated(c, translateCode(CodeInternalError))
+	writeTranslated(c, presentation.TranslateCode(domain.CodeInternalError))
 }
 
 func writeRegistrationPending(c *gin.Context) {
-	writeTranslated(c, translateCode(CodeRegistrationPending))
+	writeTranslated(c, presentation.TranslateCode(domain.CodeRegistrationPending))
 }

@@ -1,4 +1,4 @@
-package auth
+package register
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/domain"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/supabase"
 )
 
@@ -38,15 +39,15 @@ func NewService(repo IdentityRepository, provider AuthProvider) *Service {
 }
 
 // CheckUniqueness checks whether the email or phone is already in use.
-func (s *Service) CheckUniqueness(ctx context.Context, input RegisterInput) ([]ErrorCode, error) {
-	var codes []ErrorCode
+func (s *Service) CheckUniqueness(ctx context.Context, input RegisterInput) ([]domain.ErrorCode, error) {
+	var codes []domain.ErrorCode
 
 	emailExists, err := s.repo.EmailExists(ctx, input.Email)
 	if err != nil {
 		return nil, err
 	}
 	if emailExists {
-		codes = append(codes, CodeEmailAlreadyUsed)
+		codes = append(codes, domain.CodeEmailAlreadyUsed)
 	}
 
 	phoneExists, err := s.repo.PhoneExists(ctx, input.PhoneE164)
@@ -54,7 +55,7 @@ func (s *Service) CheckUniqueness(ctx context.Context, input RegisterInput) ([]E
 		return nil, err
 	}
 	if phoneExists {
-		codes = append(codes, CodePhoneNumberAlreadyUsed)
+		codes = append(codes, domain.CodePhoneNumberAlreadyUsed)
 	}
 
 	return codes, nil
@@ -107,16 +108,16 @@ func mapSignupError(signupErr error) error {
 	// Deterministic duplicate email, including Supabase's obfuscated response.
 	if errors.Is(signupErr, supabase.ErrEmailAlreadyUsed) ||
 		(isAPIError && (apiErr.ErrorCode == "user_already_exists" || apiErr.ErrorCode == "email_exists")) {
-		return validationError(CodeEmailAlreadyUsed)
+		return domain.NewValidationError(domain.CodeEmailAlreadyUsed)
 	}
 
 	if isAPIError {
 		all := strings.ToLower(apiErr.ErrorCode + " " + apiErr.Message + " " + apiErr.RawBody)
-		if strings.Contains(all, string(CodePhoneNumberAlreadyUsed)) || strings.Contains(all, "users_phone_e164_unique_idx") {
-			return validationError(CodePhoneNumberAlreadyUsed)
+		if strings.Contains(all, string(domain.CodePhoneNumberAlreadyUsed)) || strings.Contains(all, "users_phone_e164_unique_idx") {
+			return domain.NewValidationError(domain.CodePhoneNumberAlreadyUsed)
 		}
 		if strings.Contains(all, "phone_number_invalid") || strings.Contains(all, "unable to validate phone") {
-			return validationError(CodePhoneNumberInvalid)
+			return domain.NewValidationError(domain.CodePhoneNumberInvalid)
 		}
 	}
 
@@ -125,7 +126,7 @@ func mapSignupError(signupErr error) error {
 	}
 
 	if isAPIError && apiErr.StatusCode >= 400 && apiErr.StatusCode < 500 {
-		return validationError(mapSupabaseValidationError(apiErr))
+		return domain.NewValidationError(mapSupabaseValidationError(apiErr))
 	}
 
 	// Network errors and 5xx responses are ambiguous: Supabase might have
@@ -133,22 +134,22 @@ func mapSignupError(signupErr error) error {
 	return ErrRegistrationPending
 }
 
-func mapSupabaseValidationError(apiErr *supabase.APIError) ErrorCode {
+func mapSupabaseValidationError(apiErr *supabase.APIError) domain.ErrorCode {
 	code := strings.ToLower(apiErr.ErrorCode)
 	all := strings.ToLower(apiErr.ErrorCode + " " + apiErr.Message + " " + apiErr.RawBody)
 
 	switch {
 	case code == "email_address_invalid" || strings.Contains(all, "unable to validate email"):
-		return CodeEmailInvalid
+		return domain.CodeEmailInvalid
 	case code == "phone_number_invalid" || code == "sms_phone_invalid" || strings.Contains(all, "unable to validate phone"):
-		return CodePhoneNumberInvalid
+		return domain.CodePhoneNumberInvalid
 	case code == "weak_password" || strings.Contains(all, "password"):
-		return CodePasswordInvalid
-	case strings.Contains(all, string(CodePhoneNumberAlreadyUsed)) || strings.Contains(all, "users_phone_e164_unique_idx"):
-		return CodePhoneNumberAlreadyUsed
+		return domain.CodePasswordInvalid
+	case strings.Contains(all, string(domain.CodePhoneNumberAlreadyUsed)) || strings.Contains(all, "users_phone_e164_unique_idx"):
+		return domain.CodePhoneNumberAlreadyUsed
 	case strings.Contains(all, "email_exists") || strings.Contains(all, "user_already_exists") || strings.Contains(all, "already been registered"):
-		return CodeEmailAlreadyUsed
+		return domain.CodeEmailAlreadyUsed
 	default:
-		return CodeRegistrationFailed
+		return domain.CodeRegistrationFailed
 	}
 }

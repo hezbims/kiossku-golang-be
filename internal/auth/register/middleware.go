@@ -1,4 +1,4 @@
-package auth
+package register
 
 import (
 	"bytes"
@@ -9,6 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/domain"
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/presentation"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/idempotency"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/middleware"
 )
@@ -29,7 +31,8 @@ func RateLimitIdentifier(limiter *middleware.Limiter) gin.HandlerFunc {
 
 // RegisterIdempotency deduplicates registration requests and reconciles
 // pending attempts that may have succeeded without a confirmed response.
-func RegisterIdempotency(store idempotency.Store, service *Service) gin.HandlerFunc {
+func RegisterIdempotency(store idempotency.Store, handler *Handler) gin.HandlerFunc {
+	service := handler.service
 	return middleware.Idempotency(store, middleware.IdempotencyConfig{
 		Scope:        idempotencyScopeRegister,
 		Subject:      func(*gin.Context) string { return idempotencySubjectAnonymous },
@@ -49,13 +52,13 @@ func handlePendingRegistration(
 ) middleware.PendingAction {
 	var req RegisterRequest
 	if err := json.Unmarshal(body, &req); err != nil {
-		writeTranslated(c, translateCode(CodeInvalidRequest))
+		writeTranslated(c, presentation.TranslateCode(domain.CodeInvalidRequest))
 		return middleware.PendingKeep
 	}
 
 	input, validationCodes := validateRegister(req)
 	if len(validationCodes) > 0 {
-		writeTranslated(c, translateCodes(validationCodes))
+		writeTranslated(c, presentation.TranslateCodes(validationCodes))
 		return middleware.PendingKeep
 	}
 
@@ -70,7 +73,7 @@ func handlePendingRegistration(
 	}
 
 	if time.Since(record.UpdatedAt) < registerPendingGrace {
-		writeTranslated(c, translateCode(CodeIdempotencyInProgress))
+		writeTranslated(c, presentation.TranslateCode(domain.CodeIdempotencyInProgress))
 		return middleware.PendingKeep
 	}
 	return middleware.PendingRetry

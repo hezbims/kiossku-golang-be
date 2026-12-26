@@ -5,6 +5,7 @@ package pact_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"path/filepath"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	pactprovider "github.com/pact-foundation/pact-go/v2/provider"
 
 	"github.com/hezbims/kiossku-golang-be/internal/auth"
+	"github.com/hezbims/kiossku-golang-be/internal/auth/register"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/config"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/httpserver"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/idempotency"
@@ -43,9 +45,17 @@ func (s *pactState) currentMode() string {
 	return s.mode
 }
 
-type pactRepo struct{}
+type pactRepo struct {
+	state *pactState
+}
 
-func (r *pactRepo) EmailExists(context.Context, string) (bool, error) { return false, nil }
+func (r *pactRepo) EmailExists(context.Context, string) (bool, error) {
+	if r.state.currentMode() == "internal" {
+		return false, errors.New("database unavailable")
+	}
+	return false, nil
+}
+
 func (r *pactRepo) PhoneExists(context.Context, string) (bool, error) { return false, nil }
 func (r *pactRepo) FindUserByMarker(context.Context, string, string) (uuid.UUID, bool, bool, error) {
 	return uuid.Nil, false, false, nil
@@ -148,8 +158,8 @@ func TestProviderContractRegister(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	state := &pactState{records: make(map[uuid.UUID]*idempotency.Record)}
 	idempotencyStore := &pactIdempotencyStore{state: state}
-	service := auth.NewService(&pactRepo{}, &pactProvider{state: state})
-	handler := auth.NewHandler(service)
+	service := register.NewService(&pactRepo{state: state}, &pactProvider{state: state})
+	handler := register.NewHandler(service)
 
 	apiLimiter := middleware.NewLimiter(1000, time.Minute)
 	registerIPLimiter := middleware.NewLimiter(1000, time.Minute)
@@ -165,11 +175,18 @@ func TestProviderContractRegister(t *testing.T) {
 		RateLimitIgnoredPaths: []string{"/healthz"},
 		TrustedProxies:        []string{"127.0.0.1", "::1"},
 	}
-	router := httpserver.NewRouter(cfg, handler, idempotencyStore, httpserver.RateLimiters{
+	router := httpserver.NewRouter(cfg, httpserver.RateLimiters{
 		API:                apiLimiter,
 		RegisterIP:         registerIPLimiter,
 		RegisterIdentifier: identifierLimiter,
 	})
+	auth.RegisterRoutes(
+		router.Group(cfg.APIBasePath),
+		handler,
+		idempotencyStore,
+		registerIPLimiter,
+		identifierLimiter,
+	)
 	server := httptest.NewServer(router)
 	defer server.Close()
 
@@ -203,6 +220,13 @@ func TestProviderContractRegister(t *testing.T) {
 				if setup {
 					resetLimiters()
 					identifierLimiter.Allow("email:budi@example.com")
+				}
+				return nil, nil
+			},
+			"the registration service encounters an internal error": func(setup bool, _ models.ProviderState) (models.ProviderStateResponse, error) {
+				if setup {
+					state.reset("internal")
+					resetLimiters()
 				}
 				return nil, nil
 			},

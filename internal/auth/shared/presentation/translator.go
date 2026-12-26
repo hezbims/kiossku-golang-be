@@ -1,13 +1,14 @@
-package auth
+package presentation
 
 import (
-	"errors"
 	"net/http"
 
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/domain"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/response"
 )
 
-type translatedError struct {
+// TranslatedError is a domain error rendered as an HTTP status and error items.
+type TranslatedError struct {
 	Status int
 	Items  []response.ErrorItem
 }
@@ -17,80 +18,82 @@ type errorTranslation struct {
 	Message string
 }
 
-var errorTranslations = map[ErrorCode]errorTranslation{
-	CodeFullNameEmpty: {
+var errorTranslations = map[domain.ErrorCode]errorTranslation{
+	domain.CodeFullNameEmpty: {
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Full name is required",
 	},
-	CodeFullNameInvalid: {
+	domain.CodeFullNameInvalid: {
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Full name must be at most 100 characters",
 	},
-	CodeEmailInvalid: {
+	domain.CodeEmailInvalid: {
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Email is invalid",
 	},
-	CodeEmailAlreadyUsed: {
+	domain.CodeEmailAlreadyUsed: {
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Email is already used",
 	},
-	CodePhoneCountryCodeInvalid: {
+	domain.CodePhoneCountryCodeInvalid: {
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Phone country code is invalid",
 	},
-	CodePhoneNumberInvalid: {
+	domain.CodePhoneNumberInvalid: {
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Phone number is invalid",
 	},
-	CodePhoneNumberAlreadyUsed: {
+	domain.CodePhoneNumberAlreadyUsed: {
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Phone number is already used",
 	},
-	CodePasswordInvalid: {
+	domain.CodePasswordInvalid: {
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Password must be between 6 and 72 characters",
 	},
-	CodeIdempotencyKeyInvalid: {
+	domain.CodeIdempotencyKeyInvalid: {
 		Status:  http.StatusBadRequest,
 		Message: "Idempotency-Key header is invalid",
 	},
-	CodeIdempotencyKeyConflict: {
+	domain.CodeIdempotencyKeyConflict: {
 		Status:  http.StatusConflict,
 		Message: "Idempotency-Key was already used with different request data",
 	},
-	CodeIdempotencyInProgress: {
+	domain.CodeIdempotencyInProgress: {
 		Status:  http.StatusConflict,
 		Message: "Registration with this Idempotency-Key is still in progress",
 	},
-	CodeInvalidRequest: {
+	domain.CodeInvalidRequest: {
 		Status:  http.StatusBadRequest,
 		Message: "Request body is invalid",
 	},
-	CodeRateLimited: {
+	domain.CodeRateLimited: {
 		Status:  http.StatusTooManyRequests,
 		Message: "Too many registration attempts. Please try again later.",
 	},
-	CodeRegistrationPending: {
+	domain.CodeRegistrationPending: {
 		Status:  http.StatusServiceUnavailable,
 		Message: "Registration could not be confirmed. Retry with the same Idempotency-Key.",
 	},
-	CodeRegistrationFailed: {
+	domain.CodeRegistrationFailed: {
 		Status:  http.StatusUnprocessableEntity,
 		Message: "Registration failed",
 	},
-	CodeInternalError: {
+	domain.CodeInternalError: {
 		Status:  http.StatusInternalServerError,
 		Message: "Internal server error",
 	},
 }
 
-func translateCode(code ErrorCode) translatedError {
+// TranslateCode maps a domain error code to an HTTP status and error item.
+// Unknown codes fall back to INTERNAL_ERROR/500.
+func TranslateCode(code domain.ErrorCode) TranslatedError {
 	translation, ok := errorTranslations[code]
 	if !ok {
-		code = CodeInternalError
-		translation = errorTranslations[CodeInternalError]
+		code = domain.CodeInternalError
+		translation = errorTranslations[domain.CodeInternalError]
 	}
-	return translatedError{
+	return TranslatedError{
 		Status: translation.Status,
 		Items: []response.ErrorItem{{
 			Type:    string(code),
@@ -99,33 +102,20 @@ func translateCode(code ErrorCode) translatedError {
 	}
 }
 
-func translateCodes(codes []ErrorCode) translatedError {
+// TranslateCodes maps multiple domain error codes, preserving their order.
+func TranslateCodes(codes []domain.ErrorCode) TranslatedError {
 	if len(codes) == 0 {
-		return translateCode(CodeInternalError)
+		return TranslateCode(domain.CodeInternalError)
 	}
 
 	items := make([]response.ErrorItem, 0, len(codes))
 	status := http.StatusUnprocessableEntity
 	for i, code := range codes {
-		translated := translateCode(code)
+		translated := TranslateCode(code)
 		if i == 0 {
 			status = translated.Status
 		}
 		items = append(items, translated.Items[0])
 	}
-	return translatedError{Status: status, Items: items}
-}
-
-func translateRegisterError(err error) translatedError {
-	var validationErr *ValidationError
-	if errors.As(err, &validationErr) {
-		return translateCodes(validationErr.Codes)
-	}
-	if errors.Is(err, ErrRateLimited) {
-		return translateCode(CodeRateLimited)
-	}
-	if errors.Is(err, ErrRegistrationPending) {
-		return translateCode(CodeRegistrationPending)
-	}
-	return translateCode(CodeInternalError)
+	return TranslatedError{Status: status, Items: items}
 }

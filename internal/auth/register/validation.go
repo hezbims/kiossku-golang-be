@@ -1,9 +1,11 @@
-package auth
+package register
 
 import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/domain"
 )
 
 var (
@@ -12,40 +14,40 @@ var (
 	digitsPattern      = regexp.MustCompile(`^[0-9]+$`)
 )
 
-func validateRegister(req RegisterRequest) (RegisterInput, []ErrorCode) {
+func validateRegister(req RegisterRequest) (RegisterInput, []domain.ErrorCode) {
 	var out RegisterInput
-	var codes []ErrorCode
+	var codes []domain.ErrorCode
 
 	fullName := strings.TrimSpace(req.FullName)
 	switch {
 	case fullName == "":
-		codes = append(codes, CodeFullNameEmpty)
+		codes = append(codes, domain.CodeFullNameEmpty)
 	case utf8.RuneCountInString(fullName) > 100:
-		codes = append(codes, CodeFullNameInvalid)
+		codes = append(codes, domain.CodeFullNameInvalid)
 	}
 	out.FullName = fullName
 
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	if email == "" || len(email) > 255 || !emailPattern.MatchString(email) {
-		codes = append(codes, CodeEmailInvalid)
+		codes = append(codes, domain.CodeEmailInvalid)
 	}
 	out.Email = email
 
 	countryCode := strings.TrimSpace(req.PhoneCountryCode)
 	countryCodeValid := countryCodePattern.MatchString(countryCode)
 	if !countryCodeValid {
-		codes = append(codes, CodePhoneCountryCodeInvalid)
+		codes = append(codes, domain.CodePhoneCountryCodeInvalid)
 	}
 
 	phoneInput := strings.TrimSpace(req.PhoneNumber)
 	phoneDigits, phoneValid := normalizePhoneNumber(phoneInput)
 	if !phoneValid {
-		codes = append(codes, CodePhoneNumberInvalid)
+		codes = append(codes, domain.CodePhoneNumberInvalid)
 	}
 	if countryCodeValid && phoneValid {
 		combined := countryCode + phoneDigits
 		if len(combined) > 15 {
-			codes = append(codes, CodePhoneNumberInvalid)
+			codes = append(codes, domain.CodePhoneNumberInvalid)
 		} else {
 			out.PhoneE164 = "+" + combined
 		}
@@ -54,9 +56,9 @@ func validateRegister(req RegisterRequest) (RegisterInput, []ErrorCode) {
 	passwordBytes := len([]byte(req.Password))
 	switch {
 	case passwordBytes < 6:
-		codes = append(codes, CodePasswordInvalid)
+		codes = append(codes, domain.CodePasswordInvalid)
 	case passwordBytes > 72:
-		codes = append(codes, CodePasswordInvalid)
+		codes = append(codes, domain.CodePasswordInvalid)
 	}
 	out.Password = req.Password
 

@@ -13,6 +13,8 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/hezbims/kiossku-golang-be/internal/auth"
+	"github.com/hezbims/kiossku-golang-be/internal/auth/register"
+	authrepository "github.com/hezbims/kiossku-golang-be/internal/auth/shared/repository"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/config"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/database"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/httpserver"
@@ -40,9 +42,9 @@ func main() {
 	defer db.Close()
 
 	authClient := supabase.NewAuthClient(cfg.SupabaseURL, cfg.SupabasePublishableKey, nil)
-	repo := auth.NewRepository(db.Client, db.SQL)
+	authRepo := authrepository.NewRepository(db.Client, db.SQL)
 	idempotencyRepo := idempotency.NewRepository(db.Client)
-	service := auth.NewService(repo, authClient)
+	registerService := register.NewService(authRepo, authClient)
 
 	cleanupCtx, cleanupCancel := context.WithCancel(context.Background())
 	defer cleanupCancel()
@@ -62,14 +64,21 @@ func main() {
 			}
 		}
 	}()
-	handler := auth.NewHandler(service)
+	registerHandler := register.NewHandler(registerService)
 	limiters := httpserver.RateLimiters{
 		API:                middleware.NewLimiter(cfg.APIIPRateLimitPerMinute, time.Minute),
 		RegisterIP:         middleware.NewLimiter(cfg.RegisterIPRateLimitPerMinute, time.Minute),
 		RegisterIdentifier: middleware.NewLimiter(cfg.RegisterIdentifierRateLimitPerMinute, time.Minute),
 	}
 
-	router := httpserver.NewRouter(cfg, handler, idempotencyRepo, limiters)
+	router := httpserver.NewRouter(cfg, limiters)
+	auth.RegisterRoutes(
+		router.Group(cfg.APIBasePath),
+		registerHandler,
+		idempotencyRepo,
+		limiters.RegisterIP,
+		limiters.RegisterIdentifier,
+	)
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           router,

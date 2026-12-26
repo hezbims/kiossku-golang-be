@@ -356,17 +356,26 @@ Phone verification via Supabase is intentionally deferred; phone is stored as `p
 
 ### Pact provider verification
 
-The provider contract test is behind the `pact` build tag because it requires the Pact FFI library:
+The provider contract test is behind the `pact` build tag because it requires the Pact FFI library.
+
+Installing system-wide writes to `/usr/local/lib` and therefore needs root/sudo:
 
 ```sh
-go run github.com/pact-foundation/pact-go/v2 install
+sudo env "PATH=$PATH" go run github.com/pact-foundation/pact-go/v2 install
 go test -tags=pact ./test/pact
 ```
 
-## Next Steps
+To install to a user-writable location instead (no sudo needed):
 
-1. Refactor the existing `auth` registration code into the use-case layout above (`auth/register`, `auth/shared/{domain,presentation,repository}`) without behavior changes, then update `main.go` wiring.
-2. Implement `auth` login/profile use cases and backend Supabase JWT verification.
-3. Implement `product` use cases (`create`, `list`, `detail`) and image storage.
-4. Add refresh-token and email-verification token tables for revocation and one-time use if needed alongside Supabase Auth.
-5. Add phone verification flow when required.
+```sh
+export PACT_GO_LIB_DOWNLOAD_PATH="$HOME/.pact/lib"
+mkdir -p "$PACT_GO_LIB_DOWNLOAD_PATH"
+go run github.com/pact-foundation/pact-go/v2 install --libDir "$PACT_GO_LIB_DOWNLOAD_PATH"
+export CGO_LDFLAGS="-L$PACT_GO_LIB_DOWNLOAD_PATH -Wl,-rpath,$PACT_GO_LIB_DOWNLOAD_PATH"
+go test -tags=pact ./test/pact
+```
+
+`CGO_LDFLAGS` lets the linker find `libpact_ffi` and embeds an rpath so the
+compiled test binary can load it at runtime. Set it in each shell (or your shell
+profile) whenever running the Pact test. On Linux, `LD_LIBRARY_PATH` can be used
+at runtime instead of the rpath.

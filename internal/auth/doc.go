@@ -1,3 +1,3 @@
-// Package auth implements authentication and account use cases: guest sessions,
-// login, registration, token refresh, logout, email verification, and profile.
+// Package auth composes the authentication feature's HTTP routes and middleware.
+// Use cases live in subpackages such as register.
 package auth

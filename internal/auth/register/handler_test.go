@@ -1,4 +1,4 @@
-package auth
+package register
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/domain"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/idempotency"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/middleware"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/supabase"
@@ -22,14 +23,13 @@ const testIdempotencyKey = "123e4567-e89b-42d3-a456-426614174000"
 func testRouter(svc *Service, idem idempotency.Store, limit int) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.Use(middleware.RateLimitIP(middleware.NewLimiter(limit, time.Minute), "/healthz"))
 	handler := NewHandler(svc)
-	RegisterRoutes(
-		router.Group("/api"),
-		handler,
-		idem,
-		middleware.NewLimiter(limit, time.Minute),
-		middleware.NewLimiter(limit, time.Minute),
+	router.POST(
+		"/api/auth/register",
+		middleware.RateLimitIP(middleware.NewLimiter(limit, time.Minute)),
+		RateLimitIdentifier(middleware.NewLimiter(limit, time.Minute)),
+		RegisterIdempotency(idem, handler),
+		handler.Register,
 	)
 	return router
 }
@@ -156,7 +156,7 @@ func TestHandlerRegisterIdempotencyKeyConflict(t *testing.T) {
 		t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
 	}
 	items := errorPayload(t, rec)
-	if len(items) == 0 || items[0].Type != string(CodeIdempotencyKeyConflict) {
+	if len(items) == 0 || items[0].Type != string(domain.CodeIdempotencyKeyConflict) {
 		t.Fatalf("unexpected error payload: %s", rec.Body.String())
 	}
 	if provider.calls != 1 {
@@ -178,7 +178,7 @@ func TestHandlerRegisterInvalidEmail(t *testing.T) {
 	}
 
 	payload := errorPayload(t, rec)
-	if len(payload) == 0 || payload[0].Type != string(CodeEmailInvalid) || payload[0].Message != "Email is invalid" {
+	if len(payload) == 0 || payload[0].Type != string(domain.CodeEmailInvalid) || payload[0].Message != "Email is invalid" {
 		t.Fatalf("unexpected error payload: %s", rec.Body.String())
 	}
 	if provider.calls != 0 {
@@ -266,7 +266,7 @@ func TestHandlerRegisterPendingInProgress(t *testing.T) {
 		t.Fatalf("expected 409, got %d: %s", second.Code, second.Body.String())
 	}
 	items := errorPayload(t, second)
-	if len(items) == 0 || items[0].Type != string(CodeIdempotencyInProgress) {
+	if len(items) == 0 || items[0].Type != string(domain.CodeIdempotencyInProgress) {
 		t.Fatalf("unexpected error payload: %s", second.Body.String())
 	}
 	if provider.calls != 1 {
@@ -361,7 +361,7 @@ func TestHandlerRegisterReplaysFailedResponse(t *testing.T) {
 		t.Fatalf("expected 422, got %d: %s", first.Code, first.Body.String())
 	}
 	items := errorPayload(t, first)
-	if len(items) == 0 || items[0].Type != string(CodeEmailAlreadyUsed) {
+	if len(items) == 0 || items[0].Type != string(domain.CodeEmailAlreadyUsed) {
 		t.Fatalf("unexpected error payload: %s", first.Body.String())
 	}
 

@@ -1,4 +1,4 @@
-package auth
+package register
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/domain"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/supabase"
 )
 
@@ -39,7 +40,7 @@ func TestCheckUniquenessReportsConflicts(t *testing.T) {
 	if err != nil {
 		t.Fatalf("check uniqueness failed: %v", err)
 	}
-	if len(items) != 2 || items[0] != CodeEmailAlreadyUsed || items[1] != CodePhoneNumberAlreadyUsed {
+	if len(items) != 2 || items[0] != domain.CodeEmailAlreadyUsed || items[1] != domain.CodePhoneNumberAlreadyUsed {
 		t.Fatalf("unexpected codes: %#v", items)
 	}
 }
@@ -77,13 +78,13 @@ func TestSignUpMapsProviderErrors(t *testing.T) {
 	tests := []struct {
 		name        string
 		providerErr error
-		wantCode    ErrorCode
+		wantCode    domain.ErrorCode
 		wantErr     error
 	}{
 		{
 			name:        "obfuscated duplicate email",
 			providerErr: supabase.ErrEmailAlreadyUsed,
-			wantCode:    CodeEmailAlreadyUsed,
+			wantCode:    domain.CodeEmailAlreadyUsed,
 		},
 		{
 			name: "api duplicate email",
@@ -92,7 +93,7 @@ func TestSignUpMapsProviderErrors(t *testing.T) {
 				ErrorCode:  "user_already_exists",
 				Message:    "User already exists",
 			},
-			wantCode: CodeEmailAlreadyUsed,
+			wantCode: domain.CodeEmailAlreadyUsed,
 		},
 		{
 			name: "api invalid email",
@@ -101,7 +102,7 @@ func TestSignUpMapsProviderErrors(t *testing.T) {
 				ErrorCode:  "email_address_invalid",
 				Message:    "Invalid email",
 			},
-			wantCode: CodeEmailInvalid,
+			wantCode: domain.CodeEmailInvalid,
 		},
 		{
 			name: "provider rate limited",
@@ -155,7 +156,7 @@ func TestSignUpMapsProviderErrors(t *testing.T) {
 				}
 				return
 			}
-			var validationErr *ValidationError
+			var validationErr *domain.ValidationError
 			if !errors.As(err, &validationErr) {
 				t.Fatalf("expected validation error, got %v", err)
 			}

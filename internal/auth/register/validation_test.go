@@ -1,6 +1,10 @@
-package auth
+package register
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/hezbims/kiossku-golang-be/internal/auth/shared/domain"
+)
 
 func TestValidateRegisterValid(t *testing.T) {
 	normalized, items := validateRegister(RegisterRequest{
@@ -33,12 +37,12 @@ func TestValidateRegisterCollectsAllErrors(t *testing.T) {
 		PhoneNumber:      "abc",
 	})
 
-	want := map[ErrorCode]bool{
-		CodeEmailInvalid:            true,
-		CodeFullNameEmpty:           true,
-		CodePasswordInvalid:         true,
-		CodePhoneCountryCodeInvalid: true,
-		CodePhoneNumberInvalid:      true,
+	want := map[domain.ErrorCode]bool{
+		domain.CodeEmailInvalid:            true,
+		domain.CodeFullNameEmpty:           true,
+		domain.CodePasswordInvalid:         true,
+		domain.CodePhoneCountryCodeInvalid: true,
+		domain.CodePhoneNumberInvalid:      true,
 	}
 	for _, code := range items {
 		delete(want, code)

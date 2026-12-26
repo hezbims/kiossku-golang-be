@@ -1,9 +1,6 @@
-package auth
+package domain
 
-import (
-	"errors"
-	"fmt"
-)
+import "fmt"
 
 // ErrorCode is a stable, typed API error code produced by the domain.
 type ErrorCode string
@@ -46,6 +43,11 @@ var allErrorCodes = []ErrorCode{
 	CodeInternalError,
 }
 
+// AllErrorCodes returns a copy of every domain error code.
+func AllErrorCodes() []ErrorCode {
+	return append([]ErrorCode(nil), allErrorCodes...)
+}
+
 // ValidationError represents one or more deterministic domain validation
 // failures. It carries codes only, with no transport or presentation concerns.
 type ValidationError struct {
@@ -59,13 +61,7 @@ func (e *ValidationError) Error() string {
 	return fmt.Sprintf("validation error: %s", e.Codes[0])
 }
 
-var (
-	// ErrRateLimited indicates the auth provider throttled the registration attempt.
-	ErrRateLimited = errors.New("registration rate limited")
-	// ErrRegistrationPending indicates the signup outcome could not be confirmed.
-	ErrRegistrationPending = errors.New("registration pending")
-)
-
-func validationError(codes ...ErrorCode) *ValidationError {
+// NewValidationError creates a ValidationError carrying the given codes.
+func NewValidationError(codes ...ErrorCode) *ValidationError {
 	return &ValidationError{Codes: codes}
 }
