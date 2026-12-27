@@ -279,7 +279,9 @@ Keep this sequence in a single runbook/script for every environment.
 - Coordinate dependencies when an Atlas migration references a Supabase-managed object.
 - Test migrations against the same PostgreSQL version and Supabase capabilities used in
   production. Keep the Atlas dev database PostgreSQL major version aligned with the
-  Supabase project's major version in `supabase/config.jsonc`.
+  Supabase project's major version in `supabase/config.jsonc` (`db.major_version`,
+  currently `17`; `atlas.hcl` uses `postgres/17`). Update `supabase/config.jsonc`,
+  `atlas.hcl`, and the integration-test container image together when upgrading.
 - Every manual object Ent cannot represent that is visible in the Atlas dev database
   must be listed in `atlas.hcl` `migration.exclude`. Verify `atlas migrate diff`
   produces no drift after adding manual SQL.

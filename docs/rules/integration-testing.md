@@ -206,8 +206,11 @@ func TestRegister_Integration(t *testing.T) {
 ## 5. Testcontainers and Database Setup
 
 - Use `testcontainers-go` with its PostgreSQL module.
-- Pin the PostgreSQL image tag and keep it aligned with the Atlas dev image in
-  `atlas.hcl` (currently `postgres/18`). Update both together when upgrading.
+- Pin the PostgreSQL image tag to the Supabase project's major version declared
+  in `supabase/config.jsonc` (`db.major_version`, currently `17`), so tests run
+  against `postgres:17`. Keep the Atlas dev image in `atlas.hcl`
+  (`postgres/17`) on the same major version. Update the Supabase config,
+  `atlas.hcl`, and the testcontainers image together when upgrading.
 - Start one container per package/test binary through `TestMain` or a cached
   helper in `test/testutils`, not one container per test function.
 - Wait for database readiness using the container wait strategy; never use

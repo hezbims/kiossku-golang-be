@@ -5,7 +5,7 @@ env "local" {
 
   // Atlas uses a disposable database to replay the migration directory and
   // compute the diff. Docker must be available.
-  dev = "docker://postgres/18/dev?search_path=public"
+  dev = "docker://postgres/17/dev?search_path=public"
 
   migration {
     dir = "file://migrations"
