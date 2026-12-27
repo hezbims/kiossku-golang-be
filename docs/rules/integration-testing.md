@@ -220,10 +220,19 @@ func TestRegister_Integration(t *testing.T) {
 - Apply the real migration directory with Atlas (`atlas migrate apply --url "$DSN"`,
   or the equivalent Atlas Go migration engine) as part of test setup. Do not
   hand-create application tables in test code.
+- After Atlas migrations, apply `supabase/migrations/*.sql` in filename order
+  when the directory exists. Atlas stays the authority for application tables;
+  Supabase CLI migrations are replayed afterwards for Supabase-specific objects
+  (Storage buckets and policies, `realtime.messages` policies, and similar).
+  Failure in any Supabase migration must fail test setup and name the file. If
+  `supabase/migrations/` does not exist yet, this step is a no-op.
 - Some migrations are guarded on the Supabase-managed `auth.users` table. When a
   test needs those integration objects (for example the profile trigger),
   provision a minimal `auth.users` fixture explicitly in `test/testutils`
-  before applying migrations. Keep the fixture minimal and test-only.
+  before applying migrations. Keep the fixture minimal and test-only. If a
+  Supabase CLI migration later references other Supabase-managed schemas (for
+  example `storage` or `realtime`), add the minimal fixture needed in
+  `test/testutils` before applying that migration; never skip the migration.
 - Isolate tests by resetting application tables between tests (for example
   truncating feature tables in dependency order or per-test schema/data
   cleanup). Never truncate Atlas migration tracking tables.

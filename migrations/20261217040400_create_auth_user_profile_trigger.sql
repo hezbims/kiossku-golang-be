@@ -44,13 +44,13 @@ BEGIN
     ) THEN
       ALTER TABLE "users"
         ADD CONSTRAINT "users_id_auth_users_fk"
-        FOREIGN KEY ("id") REFERENCES "auth.users" ("id")
+        FOREIGN KEY ("id") REFERENCES auth.users ("id")
         ON DELETE CASCADE;
     END IF;
 
-    DROP TRIGGER IF EXISTS "on_auth_user_created" ON "auth.users";
+    DROP TRIGGER IF EXISTS "on_auth_user_created" ON auth.users;
     CREATE TRIGGER "on_auth_user_created"
-      AFTER INSERT ON "auth.users"
+      AFTER INSERT ON auth.users
       FOR EACH ROW EXECUTE FUNCTION "handle_new_auth_user"();
   END IF;
 END $$;

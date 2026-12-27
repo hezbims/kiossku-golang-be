@@ -271,7 +271,7 @@ atlas migrate apply --env local --url "$DATABASE_URL"
 ## Testing
 
 - **Every new feature or use case, and every behavior change touching persistence, transactions, or an HTTP flow, MUST include an integration test backed by a real PostgreSQL database via `testcontainers-go`.** A feature with only unit tests and fake repositories is not complete.
-- Integration tests must replay the real `migrations/` (never `client.Schema.Create`), use the real `shared/repository`, and exercise the real HTTP handler/router. Only external providers (Supabase Auth, storage, mailer, email/phone OTP delivery) are faked through their ports.
+- Integration tests must replay the real Atlas `migrations/` and, when present, `supabase/migrations/` in order (never `client.Schema.Create`), use the real `shared/repository`, and exercise the real HTTP handler/router. Only external providers (Supabase Auth, storage, mailer, email/phone OTP delivery) are faked through their ports.
 - Integration tests run PostgreSQL 17 (`postgres:17`) via `testcontainers-go`, matching `db.major_version` in `supabase/config.jsonc` and the Supabase project. Keep the testcontainers image and `atlas.hcl` dev image on the same major version.
 - Every exported repository adapter method must have at least one direct integration test case, and every database trigger installed by `migrations/` must have a behavior integration test (`test/integration/database/`).
 - Unit tests remain mandatory for pure domain logic, validation, translators, and handler/middleware behavior. They must not require Docker.
