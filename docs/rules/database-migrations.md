@@ -324,6 +324,10 @@ The following manual objects exist because Ent cannot express them:
   - `public.handle_new_auth_user()` and the `on_auth_user_created` trigger on
     `auth.users`, guarded by `to_regclass('auth.users')`
   - the `users.id -> auth.users.id` foreign key, also guarded
+- `migrations/*_skip_anonymous_users_in_profile_trigger.sql`:
+  - replaces `public.handle_new_auth_user()` so anonymous Supabase users (who can
+    only browse) get no `public.users` profile; permanent users keep the existing
+    validation and insert
 
 Manual objects visible to Atlas dev replay are listed in `atlas.hcl` under
 `migration.exclude`. If one of these objects changes, add a new manual migration and

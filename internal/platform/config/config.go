@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -15,6 +16,8 @@ type Config struct {
 	DatabaseURL                          string
 	SupabaseURL                          string
 	SupabasePublishableKey               string
+	SupabaseJWKSURL                      string
+	SupabaseJWTIssuer                    string
 	APIIPRateLimitPerMinute              int
 	RegisterIPRateLimitPerMinute         int
 	RegisterIdentifierRateLimitPerMinute int
@@ -43,6 +46,16 @@ func Load() (Config, error) {
 		}
 	}
 
+	supabaseBaseURL := strings.TrimRight(cfg.SupabaseURL, "/")
+	cfg.SupabaseJWKSURL = strings.TrimSpace(os.Getenv("SUPABASE__JWKS_URL"))
+	if cfg.SupabaseJWKSURL == "" && supabaseBaseURL != "" {
+		cfg.SupabaseJWKSURL = supabaseBaseURL + "/auth/v1/.well-known/jwks.json"
+	}
+	cfg.SupabaseJWTIssuer = strings.TrimSpace(os.Getenv("SUPABASE__JWT_ISSUER"))
+	if cfg.SupabaseJWTIssuer == "" && supabaseBaseURL != "" {
+		cfg.SupabaseJWTIssuer = supabaseBaseURL + "/auth/v1"
+	}
+
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("DATABASE_URL is required")
 	}
@@ -51,6 +64,12 @@ func Load() (Config, error) {
 	}
 	if cfg.SupabasePublishableKey == "" {
 		return Config{}, fmt.Errorf("SUPABASE__PUBLISHABLE_KEY or SUPABASE__ANON_KEY is required")
+	}
+	if err := validateHTTPURL("SUPABASE__JWKS_URL", cfg.SupabaseJWKSURL); err != nil {
+		return Config{}, err
+	}
+	if err := validateHTTPURL("SUPABASE__JWT_ISSUER", cfg.SupabaseJWTIssuer); err != nil {
+		return Config{}, err
 	}
 	if cfg.APIIPRateLimitPerMinute <= 0 {
 		return Config{}, fmt.Errorf("API_IP_RATE_LIMIT_PER_MINUTE must be positive")
@@ -76,6 +95,14 @@ func Load() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+func validateHTTPURL(name, raw string) error {
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
+		return fmt.Errorf("%s must be an absolute http(s) URL", name)
+	}
+	return nil
 }
 
 func envOrDefault(key, fallback string) string {

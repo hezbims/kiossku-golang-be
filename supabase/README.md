@@ -18,5 +18,5 @@ supabase start --exclude imgproxy,gotrue,realtime,inbucket,postgrest,postgres-me
 | postgres | Running | Required for storage.buckets and `storage.objects` metadata. | 
 | storage-api | Running | The core object storage server.
 | kong | Running | Routes API and S3 requests to the storage container.
-| gotrue | Excluded | Required for RLS policies and authenticated uploads; can be excluded if only using S3 keys.
+| gotrue | Excluded by default | Required for auth (including anonymous sign-in), RLS policies, and authenticated uploads; exclude only when not testing Auth.
 | imgproxy | Excluded | image transformations (resizing/optimization).
