@@ -9,7 +9,7 @@ Stack: **Gin** + **ent** + **Atlas** (versioned migrations).
 - Go 1.27+
 - PostgreSQL 17+
 - Atlas CLI
-- Docker (for the disposable Atlas dev database)
+- Docker (for the disposable Atlas dev database and integration tests)
 
 ## Project Structure
 
@@ -267,6 +267,16 @@ atlas migrate apply --env local --url "$DATABASE_URL"
 - Do not use `client.Schema.Create` (auto-migrate) in production.
 - Manual objects Ent cannot express (functional indexes, triggers, `auth.users` integration) are kept in `migrations/` and listed in `atlas.hcl` `migration.exclude`; follow the rules document before adding or changing one.
 - Reference-data seeds exist in `migrations/*_seed_reference_data.sql` (deployments) and `cmd/seed/main.go` (local); keep them in sync.
+
+## Testing
+
+- **Every new feature or use case, and every behavior change touching persistence, transactions, or an HTTP flow, MUST include an integration test backed by a real PostgreSQL database via `testcontainers-go`.** A feature with only unit tests and fake repositories is not complete.
+- Integration tests must replay the real `migrations/` (never `client.Schema.Create`), use the real `shared/repository`, and exercise the real HTTP handler/router. Only external providers (Supabase Auth, storage, mailer, email/phone OTP delivery) are faked through their ports.
+- Every exported repository adapter method must have at least one direct integration test case, and every database trigger installed by `migrations/` must have a behavior integration test (`test/integration/database/`).
+- Unit tests remain mandatory for pure domain logic, validation, translators, and handler/middleware behavior. They must not require Docker.
+- Integration tests are colocated with the code (`*_integration_test.go`), behind the `integration` build tag, and use an external test package (`package <usecase>_test`). Shared test helpers live in `test/testutils/`.
+- Run unit tests with `go test ./...` and integration tests (Docker required) with `go test -tags=integration ./...`. CI must run the integration suite and must not silently skip it when Docker is unavailable.
+- Full rules, lifecycle, naming, and review checklist are defined in [Integration testing rules](docs/rules/integration-testing.md).
 
 ## Dependency Rules
 
