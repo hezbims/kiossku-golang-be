@@ -7,7 +7,7 @@ Stack: **Gin** + **ent** + **Atlas** (versioned migrations).
 ## Prerequisites
 
 - Go 1.27+
-- PostgreSQL 18+
+- PostgreSQL 17+
 - Atlas CLI
 - Docker (for the disposable Atlas dev database)
 
@@ -252,55 +252,21 @@ Review red flags:
 
 ## Database & Migrations
 
-- `ent/schema` is the source of truth for tables, columns, constraints, and regular indexes.
-- Generate ent code with:
+- `ent/schema` is the source of truth for application-owned tables, constraints, indexes, triggers, functions, and RLS policies; Atlas is the sole migration authority for them.
+- Supabase CLI owns Supabase platform resources such as Storage buckets, `storage.objects` and `realtime.messages` policies, `supabase/config.jsonc`, and Edge Functions. Realtime publication membership for application tables belongs to Atlas.
+- Ownership, cross-schema rules, migration workflow, apply order, and CI checks are defined in [Database migration rules](docs/rules/database-migrations.md).
 
-  ```sh
-  go generate ./ent
-  ```
-
-- Generate a migration with:
-
-  ```sh
-  atlas migrate diff <name> --env local
-  ```
-
-- Apply migrations with:
-
-  ```sh
-  atlas migrate apply --env local --url "$DATABASE_URL"
-  ```
-
-- Do not use `client.Schema.Create` (auto-migrate) in production.
-
-### Manual migration objects
-
-`migrations/*_add_functional_indexes_and_triggers.sql` contains objects ent cannot express:
-
-- `(province->>'name')`, city, district, and village expression indexes
-- `set_updated_at()` and the `updated_at` triggers for `users`, `property_types`,
-  `facilities`, and `products`
-- `ON UPDATE CASCADE` on lookup-code foreign keys
-
-These object names are listed in `atlas.hcl` under `migration.exclude` so `atlas migrate diff`
-does not drop them. If one of these objects changes, add a new manual migration and keep the
-exclude list in sync. The functional indexes and triggers are intentionally outside the ent
-schema.
-
-### Reference data
-
-Reference-data seeds exist in two places:
-
-- `migrations/*_seed_reference_data.sql` for deployments
-- `cmd/seed/main.go` for local/development runs
-
-Run the Go seeder with:
+Quick reference:
 
 ```sh
-DATABASE_URL="postgres://..." go run ./cmd/seed
+go generate ./ent
+atlas migrate diff <name> --env local
+atlas migrate apply --env local --url "$DATABASE_URL"
 ```
 
-Keep the seed values in both places in sync.
+- Do not use `client.Schema.Create` (auto-migrate) in production.
+- Manual objects Ent cannot express (functional indexes, triggers, `auth.users` integration) are kept in `migrations/` and listed in `atlas.hcl` `migration.exclude`; follow the rules document before adding or changing one.
+- Reference-data seeds exist in `migrations/*_seed_reference_data.sql` (deployments) and `cmd/seed/main.go` (local); keep them in sync.
 
 ## Dependency Rules
 
