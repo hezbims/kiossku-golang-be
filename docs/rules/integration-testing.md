@@ -1,7 +1,9 @@
 # Integration Testing Rules
 
 This document defines how integration tests are written and maintained in this
-repository. It applies to every contributor and coding agent.
+repository. It applies to every contributor and coding agent. Migration-specific
+tests are defined in
+[Database migration testing rules](database-migration-testing.md).
 
 ## 1. Mandatory Rule
 
@@ -97,7 +99,10 @@ feature:
 - Idempotency persistence and replay behavior for use cases that configure
   idempotency middleware.
 - Migrations: the test database is built from an empty database by replaying
-  `migrations/`, so a broken migration fails the test suite.
+  `migrations/`, so a broken migration fails the test suite. This full-chain
+  replay is a composition smoke test; it does not replace the per-migration
+  Observe → Migrate → Observe test required by
+  [Database migration testing rules](database-migration-testing.md).
 - Reference data that the flow depends on, as produced by the migrations and
   seeds.
 
@@ -159,9 +164,15 @@ internal/<feature>/shared/repository/
   <file>_integration_test.go      # direct repository adapter tests
 test/
   integration/database/           # trigger and database object tests
+    migrations/                   # per-migration Observe → Migrate → Observe tests
   pact/                           # existing Pact provider test
   testutils/                      # shared integration-test helpers
 ```
+
+Migration tests use the same naming, build tag, and external-package rules, but
+live under `test/integration/database/migrations/` and use
+`testutils.MigrationDB` instead of `testutils.Postgres` so each test controls the
+exact migration version it runs against.
 
 Rules:
 
@@ -236,6 +247,12 @@ func TestRegister_Integration(t *testing.T) {
 - Isolate tests by resetting application tables between tests (for example
   truncating feature tables in dependency order or per-test schema/data
   cleanup). Never truncate Atlas migration tracking tables.
+- Migration tests must not share the full-chain database from
+  `testutils.Postgres`. Use `testutils.MigrationDB(t)`, which provisions an
+  isolated database per test, applies the minimal auth fixture, lets the test
+  apply migrations up to and through specific versions, and drops the database
+  on cleanup. See
+  [Database migration testing rules](database-migration-testing.md).
 - Rely on testcontainers cleanup (including Ryuk) to remove containers when the
   test binary finishes.
 
@@ -295,3 +312,8 @@ Red flags:
 - Shared test helpers contain feature business logic or are placed in production
   packages instead of `test/testutils`.
 - Migration change is not exercised by the integration suite.
+- A new migration in `migrations/` or `supabase/migrations/` has no migration
+  test under `test/integration/database/migrations/` that asserts observable
+  behavior before and after the migration.
+- A migration test uses `testutils.Postgres` (full chain) or only asserts that
+  the migration runs without error instead of using Observe → Migrate → Observe.

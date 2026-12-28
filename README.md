@@ -255,6 +255,7 @@ Review red flags:
 - `ent/schema` is the source of truth for application-owned tables, constraints, indexes, triggers, functions, and RLS policies; Atlas is the sole migration authority for them.
 - Supabase CLI owns Supabase platform resources such as Storage buckets, `storage.objects` and `realtime.messages` policies, `supabase/config.jsonc`, and Edge Functions. Realtime publication membership for application tables belongs to Atlas.
 - Ownership, cross-schema rules, migration workflow, apply order, and CI checks are defined in [Database migration rules](docs/rules/database-migrations.md).
+- Every new migration must include a migration test that follows Observe → Migrate → Observe (assert the observable before the migration, apply the migration, assert it after). See [Database migration testing rules](docs/rules/database-migration-testing.md).
 
 Quick reference:
 
@@ -274,6 +275,7 @@ atlas migrate apply --env local --url "$DATABASE_URL"
 - Integration tests must replay the real Atlas `migrations/` and, when present, `supabase/migrations/` in order (never `client.Schema.Create`), use the real `shared/repository`, and exercise the real HTTP handler/router. Only external providers (Supabase Auth, storage, mailer, email/phone OTP delivery) are faked through their ports.
 - Integration tests run PostgreSQL 17 (`postgres:17`) via `testcontainers-go`, matching `db.major_version` in `supabase/config.jsonc` and the Supabase project. Keep the testcontainers image and `atlas.hcl` dev image on the same major version.
 - Every exported repository adapter method must have at least one direct integration test case, and every database trigger installed by `migrations/` must have a behavior integration test (`test/integration/database/`).
+- Every new migration in `migrations/` or `supabase/migrations/` must have a migration test under `test/integration/database/migrations/` using `testutils.MigrationDB` (isolated database per test, version-pinned via `ApplyMigrations`), not the full-chain `testutils.Postgres` database. Full rules are in [Database migration testing rules](docs/rules/database-migration-testing.md).
 - Unit tests remain mandatory for pure domain logic, validation, translators, and handler/middleware behavior. They must not require Docker.
 - Integration tests are colocated with the code (`*_integration_test.go`), behind the `integration` build tag, and use an external test package (`package <usecase>_test`). Shared test helpers live in `test/testutils/`.
 - Run unit tests with `go test ./...` and integration tests (Docker required) with `go test -tags=integration ./...`. CI must run the integration suite and must not silently skip it when Docker is unavailable.

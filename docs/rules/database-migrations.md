@@ -2,6 +2,8 @@
 
 This document defines how database changes are authored, versioned, applied, and
 reviewed in this repository. It applies to every contributor and coding agent.
+Migration test requirements are defined in
+[Database migration testing rules](database-migration-testing.md).
 
 ## 1. Technology Stack
 
@@ -204,11 +206,14 @@ For application schema changes:
 7. Verify there is no drift: run `atlas migrate validate --dir file://migrations` and
    confirm `atlas migrate diff` produces no pending changes after the migration is
    replayed.
-8. Test the migration against a development database. If it touches `auth`, `storage`,
+8. Add a migration test following
+   [Database migration testing rules](database-migration-testing.md)
+   (Observe → Migrate → Observe). Every new migration must have one.
+9. Test the migration against a development database. If it touches `auth`, `storage`,
    or `realtime` objects, Supabase-managed publications, or RLS policies that depend on
    Supabase functions, also test it against the Supabase local stack or staging.
-9. Commit Ent schema changes, generated code, Atlas migrations, `atlas.sum`, and
-   `atlas.hcl` together.
+10. Commit Ent schema changes, generated code, Atlas migrations, `atlas.sum`,
+    `atlas.hcl`, and the migration test together.
 
 When summarizing or reviewing generated SQL, check for destructive changes
 (`DROP TABLE`, `DROP COLUMN`, type changes) and run `atlas migrate lint` where
@@ -222,11 +227,14 @@ For Supabase-specific resource changes:
    with `supabase migration new <name>` under `supabase/migrations/`.
 2. Use schema-qualified SQL and make bucketing DDL idempotent where practical
    (for example `ON CONFLICT (id) DO NOTHING` for `storage.buckets`).
-3. Test against a Supabase local stack (with the services required by the change, for
+3. Add a migration test following
+   [Database migration testing rules](database-migration-testing.md)
+   (Observe → Migrate → Observe). Every new migration must have one.
+4. Test against a Supabase local stack (with the services required by the change, for
    example GoTrue, Storage API, and Realtime for auth/storage/realtime policies) or a
    Supabase branching environment.
-4. Commit Supabase configuration and migrations together.
-5. Apply to the hosted project with `supabase db push` after Atlas migrations have
+5. Commit Supabase configuration, migrations, and the migration test together.
+6. Apply to the hosted project with `supabase db push` after Atlas migrations have
    been applied (see apply order below).
 
 ### Apply order
@@ -271,6 +279,11 @@ Keep this sequence in a single runbook/script for every environment.
 - Never generate application table migrations through Supabase CLI.
 - Never generate Supabase Storage migrations through Atlas.
 - Never modify an already-applied versioned migration. Create a new migration instead.
+- Every new migration in `migrations/` or `supabase/migrations/` must include a
+  migration test following
+  [Database migration testing rules](database-migration-testing.md). The test must
+  assert observable database behavior before and after the migration, not merely
+  that the migration runs.
 - Never execute schema changes directly against production without a versioned migration.
 - Always review generated SQL before applying migrations.
 - Ensure migrations are safe to execute in CI/CD environments (non-interactive,
@@ -292,8 +305,9 @@ Keep this sequence in a single runbook/script for every environment.
   `supabase/migrations/`.
 - Every pull request touching `migrations/` or `supabase/migrations/` must pass:
   `atlas migrate validate`, `atlas migrate lint` (when available in CI), a clean
-  `atlas migrate diff` check against Ent, and Supabase config/SQL validation when
-  Supabase resources change.
+  `atlas migrate diff` check against Ent, the migration test(s) under
+  `go test -tags=integration ./...`, and Supabase config/SQL validation when
+  Supabase resources change. A migration test is required for every new migration.
 
 ## 8. Decision Rule
 
