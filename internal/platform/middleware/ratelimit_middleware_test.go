@@ -23,6 +23,36 @@ func TestLimiterReset(t *testing.T) {
 	}
 }
 
+func TestLimiterSweepRemovesOnlyExpiredBuckets(t *testing.T) {
+	limiter := NewLimiter(1, time.Minute)
+	now := time.Now()
+	if !limiter.allowAt("expired", now) {
+		t.Fatal("expected first request to be allowed")
+	}
+	if !limiter.allowAt("active", now.Add(30*time.Second)) {
+		t.Fatal("expected first request to be allowed")
+	}
+
+	removed := limiter.Sweep(now.Add(time.Minute))
+	if removed != 1 {
+		t.Fatalf("expected 1 removed bucket, got %d", removed)
+	}
+	if got := limiter.bucketCount(); got != 1 {
+		t.Fatalf("expected 1 remaining bucket, got %d", got)
+	}
+	if !limiter.allowAt("expired", now.Add(time.Minute)) {
+		t.Fatal("expected expired key to be allowed again")
+	}
+
+	removed = limiter.Sweep(now.Add(2 * time.Minute))
+	if removed != 2 {
+		t.Fatalf("expected 2 removed buckets, got %d", removed)
+	}
+	if got := limiter.bucketCount(); got != 0 {
+		t.Fatalf("expected no remaining buckets, got %d", got)
+	}
+}
+
 func TestRateLimitIPRejectsWithBareStatus(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()

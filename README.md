@@ -75,6 +75,8 @@ Stack: **Gin** + **ent** + **Supabase** (versioned SQL migrations).
 │       ├── response/            # JSON success/error envelope writing and marshaling
 │       ├── security/            # JWT issuing/verification, password hashing
 │       ├── storage/             # Product image upload (local disk or object storage)
+│       ├── worker/              # Periodic background job runner with graceful shutdown
+│       │   └── jobs/            # One file per job constructor (idempotency cleanup, limiter sweep)
 │       └── mailer/              # Verification email delivery
 └── test/
     └── pact/                    # Pact provider verification against the Android contract
@@ -185,6 +187,9 @@ wildcard commands (`go test ./...`, `go vet ./...`), which silently skips their 
 - `platform/idempotency` owns the generic `Store` contract and its ent-backed `Repository` for boundary-level request deduplication; feature services must not depend on it.
 - `platform/requestctx` exists so features can read request-scoped values (user ID) without
   importing another feature's package.
+- `platform/worker` is a generic periodic job runner with per-run timeouts and graceful shutdown;
+  concrete jobs live in `platform/worker/jobs` with one constructor per file
+  (for example `jobs.CleanupIdempotency` and `jobs.CleanupRateLimiter`).
 
 ### `cmd/api/main.go` — composition root
 

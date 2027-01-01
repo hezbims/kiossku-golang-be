@@ -21,6 +21,8 @@ import (
 	"github.com/hezbims/kiossku-golang-be/internal/platform/idempotency"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/middleware"
 	"github.com/hezbims/kiossku-golang-be/internal/platform/supabase"
+	"github.com/hezbims/kiossku-golang-be/internal/platform/worker"
+	"github.com/hezbims/kiossku-golang-be/internal/platform/worker/jobs"
 )
 
 func main() {
@@ -46,30 +48,24 @@ func main() {
 	idempotencyRepo := idempotency.NewRepository(db.Client)
 	registerService := register.NewService(authRepo, authClient)
 
-	cleanupCtx, cleanupCancel := context.WithCancel(context.Background())
-	defer cleanupCancel()
-	go func() {
-		ticker := time.NewTicker(time.Hour)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-cleanupCtx.Done():
-				return
-			case <-ticker.C:
-				cleanupTimeout, cancel := context.WithTimeout(cleanupCtx, 30*time.Second)
-				if _, err := idempotencyRepo.DeleteExpired(cleanupTimeout, time.Now()); err != nil {
-					log.Printf("cleanup idempotency records: %v", err)
-				}
-				cancel()
-			}
-		}
-	}()
 	registerHandler := register.NewHandler(registerService)
 	limiters := httpserver.RateLimiters{
 		API:                middleware.NewLimiter(cfg.APIIPRateLimitPerMinute, time.Minute),
 		RegisterIP:         middleware.NewLimiter(cfg.RegisterIPRateLimitPerMinute, time.Minute),
 		RegisterIdentifier: middleware.NewLimiter(cfg.RegisterIdentifierRateLimitPerMinute, time.Minute),
 	}
+
+	workerRunner := worker.New(
+		jobs.CleanupIdempotency(idempotencyRepo),
+		jobs.CleanupRateLimiter(limiters.API, limiters.RegisterIP, limiters.RegisterIdentifier),
+	)
+	workerCtx, workerCancel := context.WithCancel(context.Background())
+	defer workerCancel()
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		workerRunner.Run(workerCtx)
+	}()
 
 	router := httpserver.NewRouter(cfg, limiters)
 	auth.RegisterRoutes(
@@ -101,4 +97,7 @@ func main() {
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		log.Printf("shutdown server: %v", err)
 	}
+
+	workerCancel()
+	<-workerDone
 }

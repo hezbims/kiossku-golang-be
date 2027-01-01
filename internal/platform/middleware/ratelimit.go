@@ -40,6 +40,29 @@ func (l *Limiter) Reset() {
 	l.buckets = make(map[string]*rateBucket)
 }
 
+// Sweep removes buckets whose window has already ended at now and returns the
+// number of removed buckets. It lets a background worker reclaim memory for
+// keys that are never seen again.
+func (l *Limiter) Sweep(now time.Time) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	removed := 0
+	for key, bucket := range l.buckets {
+		if !now.Before(bucket.reset) {
+			delete(l.buckets, key)
+			removed++
+		}
+	}
+	return removed
+}
+
+func (l *Limiter) bucketCount() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.buckets)
+}
+
 func (l *Limiter) allowAt(key string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
