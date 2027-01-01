@@ -4,7 +4,7 @@ This directory holds the local configuration for your Supabase project, along wi
 
 Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
 
-Supabase platform resources (Storage buckets, `storage.objects` policies, `supabase/config.jsonc`, Edge Functions) are owned by the Supabase CLI and versioned under `supabase/`. Application schema is owned by Ent + Atlas and lives in `migrations/`. See [Database migration rules](../docs/rules/database-migrations.md) before adding any SQL here.
+All database schema changes — application tables, functions, triggers, seeds, Supabase platform resources (Storage buckets, policies, Realtime, Edge Functions) — are versioned in `supabase/migrations/` and applied with the Supabase CLI. Regular migrations have no Supabase dependency; Supabase-dependent migrations are named `<timestamp>_sbmigration_<name>.sql`. See [Database migration rules](../docs/rules/database-migrations.md) before adding any SQL here.
 
 [Supabase](https://supabase.com) is an open source Postgres development platform.
 

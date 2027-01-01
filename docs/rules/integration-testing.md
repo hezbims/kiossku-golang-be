@@ -30,7 +30,7 @@ migration drift.
 An integration test must:
 
 - Start a real PostgreSQL instance via `testcontainers-go`.
-- Apply the repository's real migrations from `migrations/` (see section 5).
+- Apply the repository's real migrations from `supabase/migrations/` (see section 5).
 - Use the real `shared/repository` adapter and ent client.
 - Exercise the real HTTP boundary (`gin` router, handler, middleware) for any
   behavior exposed through HTTP.
@@ -41,7 +41,7 @@ It must **not**:
 
 - Use fake or in-memory repositories.
 - Use `client.Schema.Create` or any auto-migration in place of replaying
-  `migrations/`.
+  `supabase/migrations/`.
 - Hit live Supabase or other external services.
 - Test only the service layer when the feature also has an HTTP flow; unit
   tests already cover the service in isolation.
@@ -99,7 +99,7 @@ feature:
 - Idempotency persistence and replay behavior for use cases that configure
   idempotency middleware.
 - Migrations: the test database is built from an empty database by replaying
-  `migrations/`, so a broken migration fails the test suite. This full-chain
+  `supabase/migrations/`, so a broken migration fails the test suite. This full-chain
   replay is a composition smoke test; it does not replace the per-migration
   Observe → Migrate → Observe test required by
   [Database migration testing rules](database-migration-testing.md).
@@ -131,7 +131,7 @@ Repository integration tests are colocated with the adapter, for example
 
 ### Database Trigger Coverage
 
-Every database trigger installed by `migrations/` must have an integration test
+Every database trigger installed by `supabase/migrations/` must have an integration test
 that verifies its behavior against PostgreSQL after replaying the real
 migrations.
 
@@ -219,34 +219,28 @@ func TestRegister_Integration(t *testing.T) {
 - Use `testcontainers-go` with its PostgreSQL module.
 - Pin the PostgreSQL image tag to the Supabase project's major version declared
   in `supabase/config.jsonc` (`db.major_version`, currently `17`), so tests run
-  against `postgres:17`. Keep the Atlas dev image in `atlas.hcl`
-  (`postgres/17`) on the same major version. Update the Supabase config,
-  `atlas.hcl`, and the testcontainers image together when upgrading.
+  against `postgres:17`. Update the Supabase config and the testcontainers image
+  together when upgrading.
 - Start one container per package/test binary through `TestMain` or a cached
   helper in `test/testutils`, not one container per test function.
 - Wait for database readiness using the container wait strategy; never use
   `time.Sleep`.
 - Read the DSN from the container's mapped port; never use a developer's local
   `DATABASE_URL`.
-- Apply the real migration directory with Atlas (`atlas migrate apply --url "$DSN"`,
-  or the equivalent Atlas Go migration engine) as part of test setup. Do not
-  hand-create application tables in test code.
-- After Atlas migrations, apply `supabase/migrations/*.sql` in filename order
-  when the directory exists. Atlas stays the authority for application tables;
-  Supabase CLI migrations are replayed afterwards for Supabase-specific objects
-  (Storage buckets and policies, `realtime.messages` policies, and similar).
-  Failure in any Supabase migration must fail test setup and name the file. If
-  `supabase/migrations/` does not exist yet, this step is a no-op.
-- Some migrations are guarded on the Supabase-managed `auth.users` table. When a
-  test needs those integration objects (for example the profile trigger),
-  provision a minimal `auth.users` fixture explicitly in `test/testutils`
-  before applying migrations. Keep the fixture minimal and test-only. If a
-  Supabase CLI migration later references other Supabase-managed schemas (for
-  example `storage` or `realtime`), add the minimal fixture needed in
-  `test/testutils` before applying that migration; never skip the migration.
+- Apply the real `supabase/migrations/*.sql` files in filename order as part of
+  test setup. Do not hand-create application tables in test code. Failure in any
+  migration must fail test setup and name the file.
+- `supabase/migrations/` contains regular migrations (no Supabase dependency) and
+  `sbmigration` files (Supabase-dependent). The test harness provisions a
+  minimal `auth.users` fixture in `test/testutils` before replaying the full
+  chain so `sbmigration` files execute their real branch. Keep the fixture
+  minimal and test-only. If a future `sbmigration` references another
+  Supabase-managed schema (for example `storage` or `realtime`), add the minimal
+  fixture needed in `test/testutils` before replaying that migration; never skip
+  the migration.
 - Isolate tests by resetting application tables between tests (for example
   truncating feature tables in dependency order or per-test schema/data
-  cleanup). Never truncate Atlas migration tracking tables.
+  cleanup).
 - Migration tests must not share the full-chain database from
   `testutils.Postgres`. Use `testutils.MigrationDB(t)`, which provisions an
   isolated database per test, applies the minimal auth fixture, lets the test
@@ -299,10 +293,10 @@ Red flags:
 
 - A feature or persistence change with no `*_integration_test.go` file.
 - An exported repository adapter method has no direct integration test case.
-- A database trigger created by `migrations/` has no behavior test.
+- A database trigger created by `supabase/migrations/` has no behavior test.
 - Integration test uses a fake repository or asserts only on mocked calls.
 - Integration test creates tables with `Schema.Create` or raw ad-hoc DDL instead
-  of applying `migrations/`.
+  of applying `supabase/migrations/`.
 - Integration test calls live Supabase, storage, mailer, or email/phone OTP
   services.
 - Integration test fakes PostgreSQL, the repository, the handler/router, or
@@ -312,8 +306,8 @@ Red flags:
 - Shared test helpers contain feature business logic or are placed in production
   packages instead of `test/testutils`.
 - Migration change is not exercised by the integration suite.
-- A new migration in `migrations/` or `supabase/migrations/` has no migration
-  test under `test/integration/database/migrations/` that asserts observable
-  behavior before and after the migration.
+- A new migration in `supabase/migrations/` has no migration test under
+  `test/integration/database/migrations/` that asserts observable behavior
+  before and after the migration.
 - A migration test uses `testutils.Postgres` (full chain) or only asserts that
   the migration runs without error instead of using Observe → Migrate → Observe.

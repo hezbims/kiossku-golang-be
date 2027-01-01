@@ -4,11 +4,9 @@ package testutils
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -127,10 +125,6 @@ func ensureBaseDatabase(t testing.TB) {
 			baseDatabaseErr = err
 			return
 		}
-		if err := applySupabaseMigrations(ctx, containerDSN, ""); err != nil {
-			baseDatabaseErr = err
-			return
-		}
 	})
 	if baseDatabaseErr != nil {
 		t.Fatalf("prepare test database: %v", baseDatabaseErr)
@@ -146,9 +140,8 @@ type MigrationTestDB struct {
 
 // MigrationDB creates a fresh, isolated database on the shared PostgreSQL
 // container. The minimal Supabase auth fixture (auth.users) is created, but no
-// Atlas or Supabase migrations are applied. The database is dropped when the
-// test finishes. Use ApplyMigrations / ApplySupabaseMigrations to move it to
-// the state required by the test.
+// migrations are applied. The database is dropped when the test finishes. Use
+// ApplyMigrations to move it to the state required by the test.
 func MigrationDB(t testing.TB) *MigrationTestDB {
 	t.Helper()
 	ensureContainer(t)
@@ -207,25 +200,16 @@ func MigrationDB(t testing.TB) *MigrationTestDB {
 	return &MigrationTestDB{DB: db, dsn: dsn}
 }
 
-// ApplyMigrations applies Atlas migrations from migrations/ through version
-// (inclusive). An empty version applies every pending migration.
+// ApplyMigrations applies supabase/migrations/*.sql files in filename order
+// through version (inclusive). Version is the timestamp prefix of the target
+// migration (for example "20270101000000"); a full filename is also accepted.
+// An empty version applies every pending migration.
 func (db *MigrationTestDB) ApplyMigrations(t testing.TB, version string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	if err := applyMigrations(ctx, db.dsn, version); err != nil {
 		t.Fatalf("apply migrations through %q: %v", version, err)
-	}
-}
-
-// ApplySupabaseMigrations applies supabase/migrations/*.sql files in filename
-// order through filename (inclusive). An empty filename applies every file.
-func (db *MigrationTestDB) ApplySupabaseMigrations(t testing.TB, filename string) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-	if err := applySupabaseMigrations(ctx, db.dsn, filename); err != nil {
-		t.Fatalf("apply supabase migrations through %q: %v", filename, err)
 	}
 }
 
@@ -262,39 +246,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
 	return nil
 }
 
-func applyMigrations(ctx context.Context, dsn, toVersion string) error {
-	root, err := repoRoot()
-	if err != nil {
-		return err
-	}
-	migrationsDir := filepath.Join(root, "migrations")
-	args := []string{
-		"migrate",
-		"apply",
-		"--url",
-		dsn,
-		"--dir",
-		"file://" + filepath.ToSlash(migrationsDir),
-		// The minimal auth.users fixture intentionally exists before migrations
-		// run so migrations guarded on the Supabase-managed auth schema execute.
-		"--allow-dirty",
-	}
-	if toVersion != "" {
-		args = append(args, "--to-version", toVersion)
-	}
-	cmd := exec.CommandContext(ctx, "atlas", args...)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("atlas migrate apply (to-version %q): %w: %s", toVersion, err, output)
-	}
-	return nil
-}
-
-// applySupabaseMigrations replays Supabase CLI migrations after Atlas
-// migrations when the directory exists. Supabase migrations are plain SQL files
-// applied in filename order on the same database. When through is non-empty,
-// only files up to and including that filename are applied.
-func applySupabaseMigrations(ctx context.Context, dsn, through string) error {
+func applyMigrations(ctx context.Context, dsn, through string) error {
 	root, err := repoRoot()
 	if err != nil {
 		return err
@@ -302,9 +254,6 @@ func applySupabaseMigrations(ctx context.Context, dsn, through string) error {
 	dir := filepath.Join(root, "supabase", "migrations")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
 		return fmt.Errorf("read supabase migrations: %w", err)
 	}
 
@@ -316,9 +265,14 @@ func applySupabaseMigrations(ctx context.Context, dsn, through string) error {
 		files = append(files, entry.Name())
 	}
 	if len(files) == 0 {
-		return nil
+		return fmt.Errorf("no supabase migrations found in %s", dir)
 	}
 	sort.Strings(files)
+
+	targetVersion := ""
+	if through != "" {
+		targetVersion = migrationVersion(through)
+	}
 
 	sqlDB, err := sql.Open("pgx", dsn)
 	if err != nil {
@@ -326,22 +280,51 @@ func applySupabaseMigrations(ctx context.Context, dsn, through string) error {
 	}
 	defer sqlDB.Close()
 
-	appliedThrough := through == ""
+	if _, err := sqlDB.ExecContext(ctx, `
+CREATE SCHEMA IF NOT EXISTS supabase_migrations;
+CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (
+  version text PRIMARY KEY
+);`); err != nil {
+		return fmt.Errorf("prepare migration history table: %w", err)
+	}
+
+	appliedThrough := targetVersion == ""
 	for _, name := range files {
-		if !appliedThrough {
-			if name > through {
-				break
+		version := migrationVersion(name)
+		if targetVersion != "" && version > targetVersion {
+			break
+		}
+		if targetVersion != "" && version == targetVersion {
+			appliedThrough = true
+		}
+
+		var applied bool
+		if err := sqlDB.QueryRowContext(
+			ctx,
+			`SELECT EXISTS (SELECT 1 FROM supabase_migrations.schema_migrations WHERE version = $1)`,
+			version,
+		).Scan(&applied); err != nil {
+			return fmt.Errorf("check applied migration %s: %w", name, err)
+		}
+		if !applied {
+			migration, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil {
+				return fmt.Errorf("read supabase migration %s: %w", name, err)
 			}
-			if name == through {
-				appliedThrough = true
+			if _, err := sqlDB.ExecContext(ctx, string(migration)); err != nil {
+				return fmt.Errorf("apply supabase migration %s: %w", name, err)
+			}
+			if _, err := sqlDB.ExecContext(
+				ctx,
+				`INSERT INTO supabase_migrations.schema_migrations (version) VALUES ($1) ON CONFLICT (version) DO NOTHING`,
+				version,
+			); err != nil {
+				return fmt.Errorf("record migration %s: %w", name, err)
 			}
 		}
-		migration, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			return fmt.Errorf("read supabase migration %s: %w", name, err)
-		}
-		if _, err := sqlDB.ExecContext(ctx, string(migration)); err != nil {
-			return fmt.Errorf("apply supabase migration %s: %w", name, err)
+
+		if targetVersion != "" && version == targetVersion {
+			break
 		}
 	}
 	if !appliedThrough {
@@ -350,16 +333,20 @@ func applySupabaseMigrations(ctx context.Context, dsn, through string) error {
 	return nil
 }
 
+func migrationVersion(filename string) string {
+	base := filepath.Base(filename)
+	if idx := strings.IndexByte(base, '_'); idx >= 0 {
+		return base[:idx]
+	}
+	return strings.TrimSuffix(base, ".sql")
+}
+
 func repoRoot() (string, error) {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		return "", fmt.Errorf("locate repository root: runtime caller unavailable")
 	}
-	root := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
-	if _, err := exec.LookPath("atlas"); err != nil {
-		return "", fmt.Errorf("atlas CLI is required for integration tests: %w", err)
-	}
-	return root, nil
+	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..")), nil
 }
 
 func resetDatabase(ctx context.Context, db *database.DB) error {

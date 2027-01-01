@@ -2,26 +2,24 @@
 
 Go backend for Kiossku (Android client lives in `../Kiossku-Android`).
 
-Stack: **Gin** + **ent** + **Atlas** (versioned migrations).
+Stack: **Gin** + **ent** + **Supabase** (versioned SQL migrations).
 
 ## Prerequisites
 
 - Go 1.27+
 - PostgreSQL 17 (major version must match `db.major_version` in `supabase/config.jsonc` and the Supabase project)
-- Atlas CLI
-- Docker (for the disposable Atlas dev database and integration tests)
+- Supabase CLI (installed as a dev dependency; `pnpm install`)
+- Docker (for integration tests)
 
 ## Project Structure
 
 ```
 .
-├── atlas.hcl                    # Atlas config: ent source, dev DB, manual-object excludes
 ├── cmd/
-│   ├── api/main.go              # Composition root: config → database → router → serve
-│   └── seed/main.go             # Idempotent reference-data seeder
+│   └── api/main.go              # Composition root: config → database → router → serve
 ├── ent/
 │   ├── generate.go              # --feature intercept,sql/upsert
-│   ├── schema/                  # Source of truth for tables, constraints, and indexes
+│   ├── schema/                  # Ent entity model (migrations are manual SQL)
 │   │   ├── user.go
 │   │   ├── property_type.go
 │   │   ├── facility.go
@@ -31,7 +29,10 @@ Stack: **Gin** + **ent** + **Atlas** (versioned migrations).
 │   │   └── types.go
 │   ├── mixin/                   # Time and SoftDelete mixins
 │   └── ...                      # Generated client code
-├── migrations/                  # Atlas versioned migrations + atlas.sum
+├── supabase/
+│   ├── config.jsonc             # Supabase CLI configuration
+│   ├── migrations/              # Sole migration history (regular + sbmigration files)
+│   └── README.md
 ├── internal/
 │   ├── auth/                    # Feature: register, login, refresh, logout, profile, ...
 │   │   ├── shared/              # Code shared by multiple auth use cases (no Go files here)
@@ -252,30 +253,36 @@ Review red flags:
 
 ## Database & Migrations
 
-- `ent/schema` is the source of truth for application-owned tables, constraints, indexes, triggers, functions, and RLS policies; Atlas is the sole migration authority for them.
-- Supabase CLI owns Supabase platform resources such as Storage buckets, `storage.objects` and `realtime.messages` policies, `supabase/config.jsonc`, and Edge Functions. Realtime publication membership for application tables belongs to Atlas.
-- Ownership, cross-schema rules, migration workflow, apply order, and CI checks are defined in [Database migration rules](docs/rules/database-migrations.md).
-- Every new migration must include a migration test that follows Observe → Migrate → Observe (assert the observable before the migration, apply the migration, assert it after). See [Database migration testing rules](docs/rules/database-migration-testing.md).
+- `supabase/migrations/` is the sole migration authority and single timeline for all database objects.
+- `ent/schema/` remains the Go entity model and generated code source, but migrations are written manually as SQL.
+- Migrations are split into two classes:
+  - Regular migration: `<timestamp>_<name>.sql`, no Supabase dependency, must run on plain PostgreSQL.
+  - Supabase-dependent migration: `<timestamp>_sbmigration_<name>.sql`, for anything referencing Supabase-managed schemas, roles, functions, publications, or platform objects.
+- `sbmigration` may depend on regular migrations, but a regular migration must never depend on a `sbmigration`. If Supabase is replaced, only the `sbmigration` files need to be skipped or rewritten.
+- Full rules, naming, dependency direction, and workflow are defined in [Database migration rules](docs/rules/database-migrations.md).
+- Every new migration must include a migration test that follows Observe → Migrate → Observe. See [Database migration testing rules](docs/rules/database-migration-testing.md).
 
 Quick reference:
 
 ```sh
 go generate ./ent
-atlas migrate diff <name> --env local
-atlas migrate apply --env local --url "$DATABASE_URL"
+supabase migration new <name>                 # regular migration
+supabase migration new sbmigration_<name>    # Supabase-dependent migration
+supabase db reset                            # rebuild local Supabase database from scratch
+supabase db push                             # apply pending migrations to hosted project
 ```
 
 - Do not use `client.Schema.Create` (auto-migrate) in production.
-- Manual objects Ent cannot express (functional indexes, triggers, `auth.users` integration) are kept in `migrations/` and listed in `atlas.hcl` `migration.exclude`; follow the rules document before adding or changing one.
-- Reference-data seeds exist in `migrations/*_seed_reference_data.sql` (deployments) and `cmd/seed/main.go` (local); keep them in sync.
+- Reference-data seeds live in the regular baseline migration (`20270101000000_init_schema.sql`); there is no separate seeder to keep in sync.
+- The baseline has two migrations: `20270101000000_init_schema.sql` (application schema, functions, triggers, seeds) and `20270101000001_sbmigration_auth_user_profile_trigger.sql` (Auth profile trigger, `auth.users` FK, and trigger on `auth.users`).
 
 ## Testing
 
 - **Every new feature or use case, and every behavior change touching persistence, transactions, or an HTTP flow, MUST include an integration test backed by a real PostgreSQL database via `testcontainers-go`.** A feature with only unit tests and fake repositories is not complete.
-- Integration tests must replay the real Atlas `migrations/` and, when present, `supabase/migrations/` in order (never `client.Schema.Create`), use the real `shared/repository`, and exercise the real HTTP handler/router. Only external providers (Supabase Auth, storage, mailer, email/phone OTP delivery) are faked through their ports.
-- Integration tests run PostgreSQL 17 (`postgres:17`) via `testcontainers-go`, matching `db.major_version` in `supabase/config.jsonc` and the Supabase project. Keep the testcontainers image and `atlas.hcl` dev image on the same major version.
-- Every exported repository adapter method must have at least one direct integration test case, and every database trigger installed by `migrations/` must have a behavior integration test (`test/integration/database/`).
-- Every new migration in `migrations/` or `supabase/migrations/` must have a migration test under `test/integration/database/migrations/` using `testutils.MigrationDB` (isolated database per test, version-pinned via `ApplyMigrations`), not the full-chain `testutils.Postgres` database. Full rules are in [Database migration testing rules](docs/rules/database-migration-testing.md).
+- Integration tests must replay the real `supabase/migrations/` files in order (never `client.Schema.Create`), use the real `shared/repository`, and exercise the real HTTP handler/router. Only external providers (Supabase Auth, storage, mailer, email/phone OTP delivery) are faked through their ports.
+- Integration tests run PostgreSQL 17 (`postgres:17`) via `testcontainers-go`, matching `db.major_version` in `supabase/config.jsonc` and the Supabase project. Update the testcontainers image when upgrading the Supabase PostgreSQL major version.
+- Every exported repository adapter method must have at least one direct integration test case, and every database trigger installed by `supabase/migrations/` must have a behavior integration test (`test/integration/database/`).
+- Every new migration in `supabase/migrations/` must have a migration test under `test/integration/database/migrations/` using `testutils.MigrationDB` (isolated database per test, version-pinned via `ApplyMigrations`), not the full-chain `testutils.Postgres` database. Full rules are in [Database migration testing rules](docs/rules/database-migration-testing.md).
 - Unit tests remain mandatory for pure domain logic, validation, translators, and handler/middleware behavior. They must not require Docker.
 - Integration tests are colocated with the code (`*_integration_test.go`), behind the `integration` build tag, and use an external test package (`package <usecase>_test`). Shared test helpers live in `test/testutils/`.
 - Run unit tests with `go test ./...` and integration tests (Docker required) with `go test -tags=integration ./...`. CI must run the integration suite and must not silently skip it when Docker is unavailable.
