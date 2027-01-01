@@ -229,7 +229,7 @@ func prepareAuthSchema(ctx context.Context, dsn string) error {
 	}
 	defer sqlDB.Close()
 
-	const authSchema = `
+	const supabaseFixture = `
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE TABLE IF NOT EXISTS auth.users (
   id uuid PRIMARY KEY,
@@ -237,11 +237,47 @@ CREATE TABLE IF NOT EXISTS auth.users (
   email_confirmed_at timestamptz,
   raw_user_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb,
   raw_app_meta_data jsonb NOT NULL DEFAULT '{}'::jsonb,
-  is_anonymous boolean NOT NULL DEFAULT false
-);`
+  is_anonymous boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  last_sign_in_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS auth.sessions (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  refreshed_at timestamp NULL
+);
 
-	if _, err := sqlDB.ExecContext(ctx, authSchema); err != nil {
-		return fmt.Errorf("create auth.users fixture: %w", err)
+CREATE SCHEMA IF NOT EXISTS cron;
+CREATE TABLE IF NOT EXISTS cron.job (
+  jobid bigserial PRIMARY KEY,
+  jobname text NOT NULL UNIQUE,
+  schedule text NOT NULL,
+  command text NOT NULL,
+  active boolean NOT NULL DEFAULT true
+);
+CREATE OR REPLACE FUNCTION cron.schedule(job_name text, schedule text, command text)
+RETURNS bigint
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_jobid bigint;
+BEGIN
+  INSERT INTO cron.job (jobname, schedule, command)
+  VALUES (job_name, schedule, command)
+  ON CONFLICT (jobname) DO UPDATE
+    SET schedule = EXCLUDED.schedule,
+        command = EXCLUDED.command,
+        active = true
+  RETURNING jobid INTO v_jobid;
+  RETURN v_jobid;
+END;
+$$;`
+
+	if _, err := sqlDB.ExecContext(ctx, supabaseFixture); err != nil {
+		return fmt.Errorf("create Supabase fixture: %w", err)
 	}
 	return nil
 }

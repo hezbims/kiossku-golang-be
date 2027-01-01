@@ -23,6 +23,17 @@ type AuthUser struct {
 	AttemptID         string
 	IsAnonymous       bool
 	AnonymousProvider bool
+	CreatedAt         time.Time
+	LastSignInAt      time.Time
+}
+
+// AuthSession describes a row inserted into the minimal auth.sessions fixture.
+type AuthSession struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	RefreshedAt *time.Time
 }
 
 // InsertAuthUser inserts an auth.users row and returns its ID. The
@@ -62,17 +73,29 @@ func InsertAuthUser(ctx context.Context, db *database.DB, user AuthUser) (uuid.U
 		emailConfirmedAt = &now
 	}
 
+	var createdAt *time.Time
+	if !user.CreatedAt.IsZero() {
+		createdAt = &user.CreatedAt
+	}
+	var lastSignInAt *time.Time
+	if !user.LastSignInAt.IsZero() {
+		lastSignInAt = &user.LastSignInAt
+	}
+
 	_, err = db.SQL.ExecContext(
 		ctx,
 		`INSERT INTO auth.users
-			(id, email, email_confirmed_at, raw_user_meta_data, raw_app_meta_data, is_anonymous)
-		 VALUES ($1, NULLIF($2, ''), $3, $4, $5, $6)`,
+			(id, email, email_confirmed_at, raw_user_meta_data, raw_app_meta_data,
+			 is_anonymous, created_at, last_sign_in_at)
+		 VALUES ($1, NULLIF($2, ''), $3, $4, $5, $6, COALESCE($7, now()), $8)`,
 		user.ID,
 		user.Email,
 		emailConfirmedAt,
 		userMetaJSON,
 		appMetaJSON,
 		user.IsAnonymous,
+		createdAt,
+		lastSignInAt,
 	)
 	if err != nil {
 		return uuid.Nil, err
@@ -86,6 +109,44 @@ func MustInsertAuthUser(t testing.TB, db *database.DB, user AuthUser) uuid.UUID 
 	id, err := InsertAuthUser(context.Background(), db, user)
 	if err != nil {
 		t.Fatalf("insert auth user: %v", err)
+	}
+	return id
+}
+
+// InsertAuthSession inserts an auth.sessions row and returns its ID.
+func InsertAuthSession(ctx context.Context, db *database.DB, session AuthSession) (uuid.UUID, error) {
+	if session.ID == uuid.Nil {
+		session.ID = uuid.Must(uuid.NewV7())
+	}
+	if session.CreatedAt.IsZero() {
+		session.CreatedAt = time.Now().UTC()
+	}
+	if session.UpdatedAt.IsZero() {
+		session.UpdatedAt = session.CreatedAt
+	}
+
+	_, err := db.SQL.ExecContext(
+		ctx,
+		`INSERT INTO auth.sessions (id, user_id, created_at, updated_at, refreshed_at)
+		 VALUES ($1, $2, $3, $4, $5)`,
+		session.ID,
+		session.UserID,
+		session.CreatedAt,
+		session.UpdatedAt,
+		session.RefreshedAt,
+	)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return session.ID, nil
+}
+
+// MustInsertAuthSession inserts an auth.sessions row and fails the test on error.
+func MustInsertAuthSession(t testing.TB, db *database.DB, session AuthSession) uuid.UUID {
+	t.Helper()
+	id, err := InsertAuthSession(context.Background(), db, session)
+	if err != nil {
+		t.Fatalf("insert auth session: %v", err)
 	}
 	return id
 }
